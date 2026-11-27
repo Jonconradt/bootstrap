@@ -83,6 +83,90 @@ grep -E '"EID", "[A-Za-z0-9]{8}"' cmd/generated/eid_hook_fixture_test.go >/dev/n
 git diff --exit-code
 git diff --cached --exit-code
 
+mkdir -p "$TEST_ROOT/mock-bin" "$TEST_ROOT/mock-home"
+cat > "$TEST_ROOT/mock-bin/go" <<'EOF'
+#!/usr/bin/env bash
+printf 'mock govulncheck output\n'
+exit "${MOCK_GO_STATUS:-0}"
+EOF
+chmod +x "$TEST_ROOT/mock-bin/go"
+for verbose in 0 1; do
+  if output="$(HOME="$TEST_ROOT/mock-home" PATH="$TEST_ROOT/mock-bin:$PATH" \
+    MOCK_GO_STATUS=3 make --no-print-directory govulncheck V="$verbose" 2>&1)"; then
+    printf 'govulncheck failure was not propagated\n' >&2
+    exit 1
+  fi
+  grep -F 'mock govulncheck output' <<<"$output" >/dev/null
+  grep -F 'How to fix govulncheck failures:' <<<"$output" >/dev/null
+  grep -F 'bash scripts/dev/update-go-dependencies.sh' <<<"$output" >/dev/null
+done
+output="$(HOME="$TEST_ROOT/mock-home" PATH="$TEST_ROOT/mock-bin:$PATH" \
+  make --no-print-directory govulncheck 2>&1)"
+if grep -F 'How to fix govulncheck failures:' <<<"$output" >/dev/null; then
+  printf 'govulncheck printed failure guidance on success\n' >&2
+  exit 1
+fi
+
+mkdir -p "$TEST_ROOT/update-check/scripts/dev"
+cp go.mod config.mk security.mk "$TEST_ROOT/update-check/"
+cp scripts/dev/update-go-dependencies.sh scripts/dev/run-quiet.sh "$TEST_ROOT/update-check/scripts/dev/"
+printf 'include config.mk\ninclude security.mk\n' > "$TEST_ROOT/update-check/Makefile"
+real_go="$(command -v go)"
+cat > "$TEST_ROOT/mock-bin/go" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$GO_CALLS"
+case "$*" in
+  version) printf 'go version go%s linux/amd64\n' "${MOCK_GO_VERSION:-1.24.8}" ;;
+  'mod edit '*) exec "$REAL_GO" "$@" ;;
+  'get -u ./...') exit "${MOCK_GET_STATUS:-0}" ;;
+  'mod tidy') ;;
+  'run '*) printf 'mock govulncheck output\n'; exit "${MOCK_SCAN_STATUS:-0}" ;;
+  *) printf 'Unexpected go command: %s\n' "$*" >&2; exit 1 ;;
+esac
+EOF
+export REAL_GO="$real_go" GO_CALLS="$TEST_ROOT/go-calls"
+(
+  cd "$TEST_ROOT/update-check"
+  export HOME="$TEST_ROOT/mock-home" PATH="$TEST_ROOT/mock-bin:$PATH"
+  output="$(bash scripts/dev/update-go-dependencies.sh 2>&1)"
+  grep -Fx 'go 1.24.8' go.mod >/dev/null
+  grep -Fx 'toolchain go1.24.8' go.mod >/dev/null
+  grep -Fx 'GO_VERSION := 1.24.8' config.mk >/dev/null
+  grep -Fx 'get -u ./...' "$GO_CALLS" >/dev/null
+  grep -Fx 'mod tidy' "$GO_CALLS" >/dev/null
+  grep -F 'run golang.org/x/vuln/cmd/govulncheck@' "$GO_CALLS" >/dev/null
+  grep -F 'govulncheck passed with Go 1.24.8.' <<<"$output" >/dev/null
+
+  if output="$(MOCK_GO_VERSION=1.23.9 bash scripts/dev/update-go-dependencies.sh 2>&1)"; then
+    printf 'Go version older than the module minimum was accepted\n' >&2
+    exit 1
+  fi
+  grep -F 'older than the module minimum' <<<"$output" >/dev/null
+  grep -Fx 'go 1.24.8' go.mod >/dev/null
+  grep -Fx 'GO_VERSION := 1.24.8' config.mk >/dev/null
+
+  if output="$(MOCK_GET_STATUS=1 bash scripts/dev/update-go-dependencies.sh 2>&1)"; then
+    printf 'Failed dependency update was accepted\n' >&2
+    exit 1
+  fi
+  grep -F 'Update failed' <<<"$output" >/dev/null
+  if grep -F 'govulncheck passed' <<<"$output" >/dev/null; then
+    printf 'Failed dependency update reported success\n' >&2
+    exit 1
+  fi
+
+  if output="$(MOCK_SCAN_STATUS=3 bash scripts/dev/update-go-dependencies.sh 2>&1)"; then
+    printf 'Failed vulnerability scan was accepted\n' >&2
+    exit 1
+  fi
+  grep -F 'mock govulncheck output' <<<"$output" >/dev/null
+  grep -F 'Update failed' <<<"$output" >/dev/null
+  if grep -F 'govulncheck passed' <<<"$output" >/dev/null; then
+    printf 'Failed vulnerability scan reported success\n' >&2
+    exit 1
+  fi
+)
+
 make build >/dev/null
 test -x dist/generated
 go test ./...
