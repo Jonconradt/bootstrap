@@ -61,6 +61,16 @@ test -z "$(git remote)"
 
 make --no-print-directory lint
 
+output="$(bash scripts/dev/run-quiet.sh quiet-test sh -c 'printf "failure detail\n"; exit 7' 2>&1)" && {
+  printf 'run-quiet unexpectedly succeeded\n' >&2
+  exit 1
+} || status=$?
+test "${status:-0}" -eq 7
+grep -F 'quiet-test ... FAILED (exit 7)' <<<"$output" >/dev/null
+grep -F 'failure detail' <<<"$output" >/dev/null
+output="$(VERBOSE=1 bash scripts/dev/run-quiet.sh verbose-test sh -c 'printf "verbose detail\n"' 2>&1)"
+grep -F 'verbose detail' <<<"$output" >/dev/null
+
 cat > cmd/generated/eid_hook_fixture_test.go <<'EOF'
 package main
 
