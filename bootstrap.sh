@@ -2,12 +2,19 @@
 
 set -Eeuo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+script_path="${BASH_SOURCE[0]}"
+while [[ -L "$script_path" ]]; do
+  script_dir="$(cd "$(dirname "$script_path")" && pwd)"
+  script_path="$(readlink "$script_path")"
+  [[ "$script_path" = /* ]] || script_path="${script_dir}/${script_path}"
+done
+SCRIPT_DIR="$(cd "$(dirname "$script_path")" && pwd)"
 TEMPLATE_DIR="${SCRIPT_DIR}/templates"
 
 usage() {
   cat <<'EOF'
 Usage: bootstrap.sh [options] OWNER/REPOSITORY [DIRECTORY]
+       bootstrap.sh [options] REPOSITORY [DIRECTORY]
 
 Create a new Go repository with local quality gates and GitHub automation.
 
@@ -87,11 +94,24 @@ done
 DRY_RUN="$dry_run"
 
 [[ -n "${repository_arg:-}" ]] || { usage >&2; exit 2; }
-[[ "$repository_arg" =~ ^[^/[:space:]]+/[^/[:space:]]+$ ]] ||
-  die "repository must use OWNER/NAME form"
 
-owner="${repository_arg%%/*}"
-repo="${repository_arg#*/}"
+if [[ "$repository_arg" == */* ]]; then
+  [[ "$repository_arg" =~ ^[^/[:space:]]+/[^/[:space:]]+$ ]] ||
+    die "repository must use OWNER/NAME form"
+  owner="${repository_arg%%/*}"
+  repo="${repository_arg#*/}"
+else
+  if [[ "$repository_arg" =~ [^A-Za-z0-9._-] ]] ||
+    [[ "$repository_arg" == "." || "$repository_arg" == ".." ]]; then
+    die "repository name must contain only letters, numbers, dots, underscores, or hyphens"
+  fi
+  if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
+    owner="$(gh api user --jq '.login' 2>/dev/null || true)"
+  fi
+  [[ -n "${owner:-}" ]] ||
+    die "repository argument must use OWNER/NAME form unless you are authenticated with gh"
+  repo="$repository_arg"
+fi
 target="${target_arg:-${PWD}/${repo}}"
 target="$(cd "$(dirname "$target")" 2>/dev/null && printf '%s/%s' "$(pwd)" "$(basename "$target")" || printf '%s' "$target")"
 
@@ -184,6 +204,7 @@ rm -f config.mk.bak build.mk.bak
 
 mkdir -p cmd/"$repo" internal
 cat > "cmd/$repo/main.go" <<'EOF'
+// Package main implements the generated Go executable.
 package main
 
 import "fmt"

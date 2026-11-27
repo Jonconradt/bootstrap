@@ -8,7 +8,7 @@ include release.mk
 SHELL := /bin/bash
 .DEFAULT_GOAL := all
 
-.PHONY: all config hooks-install lint lint-multilang test security verify verify-ci verify-lint verify-test verify-race verify-cover verify-vet verify-staticcheck verify-security verify-fuzz verify-benchmark pre-push build install release release-rollback
+.PHONY: all config hooks-install lint lint-changed lint-multilang test security verify verify-ci verify-lint verify-test verify-race verify-cover verify-vet verify-staticcheck verify-security verify-fuzz verify-benchmark pre-push build install release release-rollback
 
 all: verify build
 

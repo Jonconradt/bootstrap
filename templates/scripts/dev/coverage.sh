@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 
 minimum="${1:?coverage minimum required}"
-go test -coverprofile=coverage.out ./...
+go test -count=1 -coverprofile=coverage.out ./...
 covered="$(go tool cover -func=coverage.out | awk '/^total:/ {gsub(/%/, "", $3); print $3}')"
 rm -f coverage.out
 [[ "$covered" =~ ^[0-9]+([.][0-9]+)?$ ]] || {

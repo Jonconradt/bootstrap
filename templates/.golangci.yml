@@ -1,0 +1,36 @@
+version: "2"
+
+linters:
+  default: standard
+  enable:
+    - bodyclose
+    - depguard
+    - exhaustive
+    - forbidigo
+    - gosec
+    - misspell
+    - nolintlint
+    - noctx
+    - revive
+    - sqlclosecheck
+
+  settings:
+    depguard:
+      rules:
+        command-boundary:
+          files:
+            - "cmd/**"
+          deny:
+            - pkg: database/sql
+              desc: "keep SQL access behind internal packages; expose behavior through interfaces"
+            - pkg: github.com/go-sql-driver/mysql
+              desc: "keep database drivers behind internal packages"
+    forbidigo:
+      forbid:
+        - pattern: 'time\.Sleep'
+          msg: "do not patch production timing bugs with time.Sleep; use injected timing or a cancellation-aware wait"
+        - pattern: 'time\.AfterFunc'
+          msg: "do not patch production timing bugs with time.AfterFunc; use a context-aware scheduler"
+    nolintlint:
+      require-explanation: true
+      require-specific: true

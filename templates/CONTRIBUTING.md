@@ -9,6 +9,8 @@ feedback and `make verify` before release.
 - Add malformed-input and failure-path tests.
 - Keep unit tests deterministic and independent of external services.
 - Update architecture and user documentation for behavioral changes.
+- When a bug exposes a reusable invariant, prefer a lint rule, property test,
+  type change, or state-machine model over another prose-only rule.
 
 ## Exceptions
 

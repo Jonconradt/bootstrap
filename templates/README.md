@@ -26,6 +26,13 @@ make release
 `make verify` runs the complete verification gate, including race tests,
 changed-package coverage, and fuzz tests.
 
+## Repository guidance
+
+- [AGENTS.md](AGENTS.md) contains the short agent-facing workflow.
+- [FEATURES.md](FEATURES.md) maps user-visible behavior.
+- [CONTRIBUTING.md](CONTRIBUTING.md) defines the regression and review policy.
+- [ARCHITECTURE.md](ARCHITECTURE.md) defines the package layout.
+
 Language lint targets run when matching source files exist:
 
 ```text

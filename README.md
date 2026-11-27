@@ -11,20 +11,54 @@ repository whose remotes and commits cannot affect this bootstrap repository.
 - Go
 - GitHub CLI (`gh`) with `gh auth login` unless `--no-github` is used
 
-## Use
+## Quick start
 
 ```sh
-git clone <this-repository-url>
-cd bootstrap
-./bootstrap.sh OWNER/REPOSITORY
+curl -fsSL https://b00tstr4p.com/install.sh | bash
 ```
 
-The target directory defaults to `./REPOSITORY`. Common alternatives:
+Enter `<owner>/<repository>` at the prompt. The installer reads from the
+terminal even though the script is piped from curl; an interactive terminal is
+required. It clones the bootstrap repository into `~/.bootstrap` and
+creates a private GitHub repository by default:
+
+```text
+~
+└── .bootstrap/         # persistent template checkout
+
+~/code/
+├── bootstrap.sh         # link to ~/.bootstrap/bootstrap.sh
+└── <repository>/        # independent generated repository
+```
+
+If `gh auth login` has established a GitHub user, enter just the repository
+name and the authenticated user is used as the owner.
+
+Run the link from the desired parent directory to create more repositories:
 
 ```sh
-./bootstrap.sh --public OWNER/REPOSITORY /tmp/REPOSITORY
-./bootstrap.sh --no-github OWNER/REPOSITORY
-./bootstrap.sh --dry-run OWNER/REPOSITORY
+cd ~/code
+./bootstrap.sh <owner>/<repository2>
+```
+
+The installer reuses an existing `~/.bootstrap` checkout if its origin is the
+canonical GitHub HTTPS or SSH URL for this repository and its templates and
+executable script are present. It does not update the checkout. A correct
+existing link is reused; conflicting files, links, or target directories cause
+an error rather than being overwritten. If an older checkout does not support
+running through the link, update it manually before using the installer.
+
+## Direct use
+
+You can also clone this repository manually and run its script. The target
+directory defaults to `./REPOSITORY` relative to the current working directory,
+not the script's location. Common alternatives:
+
+```sh
+~/.bootstrap/bootstrap.sh --public OWNER/REPOSITORY /tmp/REPOSITORY
+~/.bootstrap/bootstrap.sh --no-github --no-push REPOSITORY
+~/code/bootstrap.sh --no-github OWNER/REPOSITORY
+~/code/bootstrap.sh --dry-run OWNER/REPOSITORY
 ```
 
 ## Isolation

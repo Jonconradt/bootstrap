@@ -1,4 +1,17 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-gofmt -w $(find cmd internal -name '*.go' -type f)
-git add $(find cmd internal -name '*.go' -type f)
+
+changed_go_files="$(
+  git diff --cached --name-only --diff-filter=ACMR -- '*.go' |
+    grep -v '^vendor/' || true
+)"
+
+[[ -n "$changed_go_files" ]] || exit 0
+
+while IFS= read -r file; do
+  [[ -f "$file" ]] || continue
+  gofmt -w "$file"
+  git add -- "$file"
+done <<< "$changed_go_files"
+
+make lint-changed

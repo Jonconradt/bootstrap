@@ -44,11 +44,9 @@
             <span class="terminal-status">ready</span>
           </div>
           <div class="terminal-body">
-            <div><span class="prompt">$</span> ./bootstrap.sh <span class="accent">Jonconradt/my-service</span></div>
-            <div class="muted">==&gt; Preparing repository Jonconradt/my-service</div>
-            <div class="muted">==&gt; Creating private GitHub repository</div>
-            <div class="muted">==&gt; Repository ready</div>
-            <div><span class="prompt">$</span> cd my-service <span class="cursor" aria-hidden="true"></span></div>
+            <div><span class="prompt">$</span> cd ~/code <span class="muted"># or wherever you put your go projects</span></div>
+            <div><span class="prompt">$</span> ./bootstrap.sh &lt;owner&gt;/&lt;repository&gt; <span class="muted"># creates project from the template</span></div>
+            <div><span class="prompt">$</span> cd &lt;repository&gt; <span class="cursor" aria-hidden="true"></span></div>
           </div>
         </div>
       </section>
@@ -115,11 +113,13 @@
           <div class="quickstart-copy">
             <div class="eyebrow light"><span></span>Get started</div>
             <h2>Your next Go repository is one prompt away.</h2>
-            <p>Run this from any macOS or Linux terminal. The script detects your authenticated GitHub owner when possible and creates a private repository by default.</p>
+            <p>In a macOS or Linux terminal, create and enter the directory where you keep your repositories, then run this command. Enter an owner and repository name, or enter just a name when <code>gh</code> has an authenticated user; a private GitHub repository is created by default.</p>
             <ul>
               <li>Requires Git, Go, Bash, and GitHub CLI</li>
               <li>Use <code>gh auth login</code> first</li>
-              <li>The generated project is independent of this template</li>
+              <li>Stores the template checkout in <code>~/.bootstrap</code> and creates a local <code>bootstrap.sh</code> link</li>
+              <li>Reuse the link with <code>./bootstrap.sh OWNER/REPOSITORY</code> to create more projects</li>
+              <li>Existing valid bootstrap checkouts are reused without updating; conflicting paths are not overwritten</li>
             </ul>
           </div>
 
@@ -134,7 +134,7 @@
                 </button>
               </div>
             </div>
-            <pre id="install-command"><code>curl -fsSL -o /tmp/bootstrap-install.sh https://raw.githubusercontent.com/Jonconradt/bootstrap/main/docs/install.sh &amp;&amp; bash /tmp/bootstrap-install.sh</code></pre>
+            <pre id="install-command"><code>curl -fsSL https://b00tstr4p.com/install.sh | bash</code></pre>
           </div>
         </div>
       </section>

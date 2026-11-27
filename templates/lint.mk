@@ -1,10 +1,17 @@
-.PHONY: lint-go lint-shell lint-docs lint-markdown lint-yaml lint-json lint-html lint-javascript lint-python lint-actions vet staticcheck
+.PHONY: lint-go lint-changed lint-shell lint-docs lint-markdown lint-yaml lint-json lint-html lint-javascript lint-python lint-actions vet staticcheck
 
 lint-go:
 	@gofmt -l . | (! grep .)
 	@go vet ./...
 	@go run honnef.co/go/tools/cmd/staticcheck@$(STATICCHECK_VERSION) ./...
 	@go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION) run --allow-serial-runners ./...
+
+lint-changed:
+	@if git rev-parse --verify HEAD >/dev/null 2>&1; then \
+		go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION) run --allow-serial-runners --new-from-rev=HEAD ./...; \
+	else \
+		go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION) run --allow-serial-runners ./...; \
+	fi
 
 vet:
 	@go vet ./...
