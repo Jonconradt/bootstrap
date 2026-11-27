@@ -13,7 +13,7 @@ cleanup() {
 trap cleanup EXIT
 
 validated=0
-while read -r local_ref local_oid remote_ref remote_oid; do
+while read -r local_ref local_oid _ remote_oid; do
   [[ -n "${local_ref:-}" ]] || continue
   [[ "$local_oid" =~ ^0+$ ]] && continue
   git -C "$repo_root" cat-file -e "${local_oid}^{commit}" 2>/dev/null ||

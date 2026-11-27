@@ -1,5 +1,4 @@
 version: "2"
-
 linters:
   default: standard
   enable:
@@ -13,7 +12,6 @@ linters:
     - noctx
     - revive
     - sqlclosecheck
-
   settings:
     depguard:
       rules:

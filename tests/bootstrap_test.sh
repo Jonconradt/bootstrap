@@ -59,6 +59,8 @@ grep -F 'make verify' .github/workflows/ci.yml >/dev/null
 grep -F 'lint-changed' Makefile >/dev/null
 test -z "$(git remote)"
 
+make --no-print-directory lint
+
 cat > cmd/generated/eid_hook_fixture_test.go <<'EOF'
 package main
 
