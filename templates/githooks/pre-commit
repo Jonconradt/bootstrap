@@ -1,17 +1,19 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-changed_go_files="$(
-  git diff --cached --name-only --diff-filter=ACMR -- '*.go' |
-    grep -v '^vendor/' || true
-)"
+go_files=()
+while IFS= read -r -d '' file; do
+  [[ "$file" == vendor/* ]] || go_files+=("$file")
+done < <(git diff --cached --name-only -z --diff-filter=ACMR -- '*.go')
 
-[[ -n "$changed_go_files" ]] || exit 0
+(( ${#go_files[@]} > 0 )) || exit 0
 
-while IFS= read -r file; do
+go run ./scripts/eid-injector -- "${go_files[@]}"
+
+for file in "${go_files[@]}"; do
   [[ -f "$file" ]] || continue
   gofmt -w "$file"
   git add -- "$file"
-done <<< "$changed_go_files"
+done
 
 make lint-changed

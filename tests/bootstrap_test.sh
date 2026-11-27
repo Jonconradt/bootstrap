@@ -52,10 +52,33 @@ test -f .golangci.yml
 test -f AGENTS.md
 test -f FEATURES.md
 test -f .github/pull_request_template.md
+test -f scripts/eid-injector/main.go
+test -f scripts/eid-injector/main_test.go
 grep -F 'module github.com/example/generated' go.mod >/dev/null
 grep -F 'make verify' .github/workflows/ci.yml >/dev/null
 grep -F 'lint-changed' Makefile >/dev/null
 test -z "$(git remote)"
+
+cat > cmd/generated/eid_hook_fixture_test.go <<'EOF'
+package main
+
+import (
+	"log/slog"
+	"testing"
+)
+
+func logForEIDHook() {
+	slog.Info("hook fixture")
+}
+
+func TestLogForEIDHook(t *testing.T) {
+	t.Helper()
+	logForEIDHook()
+}
+EOF
+git add cmd/generated/eid_hook_fixture_test.go
+git commit -m "test: exercise EID pre-commit hook" >/dev/null
+grep -E '"EID", "[A-Za-z0-9]{8}"' cmd/generated/eid_hook_fixture_test.go >/dev/null
 
 git diff --exit-code
 git diff --cached --exit-code
