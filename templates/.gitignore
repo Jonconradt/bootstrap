@@ -1,0 +1,31 @@
+# Binaries and build output
+bin/
+dist/
+*.exe
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+
+# Go and editor state
+.cache/
+.coverage/
+.gocache/
+.gomodcache/
+.idea/
+.vscode/
+*.swp
+*~
+
+# Local environment and credentials
+.env
+.env.*
+!.env.example
+*.secret
+*.token
+coverage.out
+
+# macOS and Linux
+.DS_Store
+.Trash-*

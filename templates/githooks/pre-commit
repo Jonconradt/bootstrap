@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+gofmt -w $(find cmd internal -name '*.go' -type f)
+git add $(find cmd internal -name '*.go' -type f)
