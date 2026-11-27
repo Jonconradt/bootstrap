@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Bootstrap a production-ready Go repository with one command.">
+    <title>Go Repository Bootstrap</title>
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body>
+    <div class="grid-glow" aria-hidden="true"></div>
+
+    <header class="nav shell">
+      <a class="brand" href="#" aria-label="Go Repository Bootstrap home">
+        <span class="brand-mark" aria-hidden="true">G</span>
+        <span>Repository Bootstrap</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="#features">Features</a>
+        <a href="#quickstart">Quick start</a>
+        <a class="nav-button" href="https://github.com/Jonconradt/bootstrap">View on GitHub</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero shell">
+        <div class="hero-copy">
+          <div class="eyebrow"><span></span>One command. A complete foundation.</div>
+          <h1>Start Go projects<br><em>without the setup tax.</em></h1>
+          <p class="hero-lede">
+            Turn a repository name into a clean, reproducible Go project with build
+            automation, quality gates, security checks, and GitHub-ready workflows.
+          </p>
+          <div class="hero-actions">
+            <a class="primary-button" href="#quickstart">Create a repository <span aria-hidden="true">&rarr;</span></a>
+            <a class="text-link" href="https://github.com/Jonconradt/bootstrap">Explore the template</a>
+          </div>
+        </div>
+
+        <div class="terminal" aria-label="Example bootstrap output">
+          <div class="terminal-bar">
+            <div class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+            <span>bootstrap</span>
+            <span class="terminal-status">ready</span>
+          </div>
+          <div class="terminal-body">
+            <div><span class="prompt">$</span> ./bootstrap.sh <span class="accent">Jonconradt/my-service</span></div>
+            <div class="muted">==&gt; Preparing repository Jonconradt/my-service</div>
+            <div class="muted">==&gt; Creating private GitHub repository</div>
+            <div class="muted">==&gt; Repository ready</div>
+            <div><span class="prompt">$</span> cd my-service <span class="cursor" aria-hidden="true"></span></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="proof-strip" aria-label="Project characteristics">
+        <div class="shell proof-grid">
+          <div><strong>macOS + Linux</strong><span>Shell-native</span></div>
+          <div><strong>Go modules</strong><span>Toolchain pinned</span></div>
+          <div><strong>GitHub Actions</strong><span>Ready to ship</span></div>
+          <div><strong>Local + CI</strong><span>Same quality gates</span></div>
+        </div>
+      </section>
+
+      <section class="features shell" id="features">
+        <div class="section-heading">
+          <div>
+            <div class="eyebrow"><span></span>Built for the long run</div>
+            <h2>Useful before the first commit.</h2>
+          </div>
+          <p>Every generated project follows the same predictable structure, policy, and developer interface.</p>
+        </div>
+
+        <div class="feature-grid">
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M4 5h16M4 12h10M4 19h16"/><circle cx="18" cy="12" r="2"/></svg>
+            </div>
+            <h3>One command surface</h3>
+            <p>Configure, lint, test, audit, verify, build, install, and release through a discoverable Make interface.</p>
+            <code>make lint test verify</code>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-3.4 8-8 9-4.6-1-8-4-8-9V7l8-4z"/><path d="M9 12l2 2 4-4"/></svg>
+            </div>
+            <h3>Quality before merge</h3>
+            <p>Race tests, coverage, fuzzing, static analysis, dependency audits, and secret checks come built in.</p>
+            <code>make security verify</code>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M7 3h10v18H7z"/><path d="M10 7h4M10 11h4M10 15h4"/></svg>
+            </div>
+            <h3>GitHub ready</h3>
+            <p>Create a private or public repository, initialize the exact template, commit, and push in one flow.</p>
+            <code>gh repo create</code>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M12 2v20M2 12h20"/><circle cx="12" cy="12" r="7"/></svg>
+            </div>
+            <h3>Reproducible by default</h3>
+            <p>Pin Go and tool versions, centralize configuration, and keep local checks aligned with automation.</p>
+            <code>make config</code>
+          </article>
+        </div>
+      </section>
+
+      <section class="quickstart" id="quickstart">
+        <div class="shell quickstart-grid">
+          <div class="quickstart-copy">
+            <div class="eyebrow light"><span></span>Get started</div>
+            <h2>Your next Go repository is one prompt away.</h2>
+            <p>Run this from any macOS or Linux terminal. The script detects your authenticated GitHub owner when possible and creates a private repository by default.</p>
+            <ul>
+              <li>Requires Git, Go, Bash, and GitHub CLI</li>
+              <li>Use <code>gh auth login</code> first</li>
+              <li>The generated project is independent of this template</li>
+            </ul>
+          </div>
+
+          <div class="code-panel">
+            <div class="code-panel-bar">
+              <span>Terminal</span>
+              <button class="copy-button" type="button" data-copy-target="install-script">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="11" rx="2"/><path d="M16 8V5H5v11h3"/></svg>
+                <span>Copy script</span>
+              </button>
+            </div>
+            <pre id="install-script"><code>set -Eeuo pipefail
+
+owner=""
+if command -v gh >/dev/null 2>&amp;&amp; gh auth status >/dev/null 2>&amp;1; then
+  owner="$(gh api user --jq '.login' 2&gt;/dev/null || true)"
+fi
+owner="${owner:-$(git config --get github.user 2&gt;/dev/null || true)}"
+
+repository=""
+read -r -e -p "Repository (OWNER/NAME): " -i "${owner:+${owner}/}" repository
+repository="${repository:-${owner:+${owner}/}new-repository}"
+
+case "$repository" in
+  */*) ;;
+  *)
+    if [[ -n "$owner" ]]; then
+      repository="${owner}/${repository}"
+    else
+      read -r -e -p "Repository (OWNER/NAME): " repository
+    fi
+    ;;
+esac
+
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+git clone https://github.com/Jonconradt/bootstrap.git "$tmp/bootstrap"
+cd "$tmp/bootstrap"
+./bootstrap.sh "$repository"</code></pre>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="shell">
+      <a class="brand" href="#">
+        <span class="brand-mark" aria-hidden="true">G</span>
+        <span>Repository Bootstrap</span>
+      </a>
+      <p>Start clean. Build consistently.</p>
+    </footer>
+
+    <div class="copy-toast" role="status" aria-live="polite">Script copied</div>
+    <script src="./script.js"></script>
+  </body>
+</html>
