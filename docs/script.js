@@ -23,7 +23,7 @@ if (copyButton) {
     label.textContent = "Copied";
     toast.classList.add("visible");
     window.setTimeout(() => {
-      label.textContent = "Copy script";
+      label.textContent = "Copy command";
       toast.classList.remove("visible");
     }, 1800);
   });

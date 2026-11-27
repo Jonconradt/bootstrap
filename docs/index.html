@@ -126,39 +126,15 @@
           <div class="code-panel">
             <div class="code-panel-bar">
               <span>Terminal</span>
-              <button class="copy-button" type="button" data-copy-target="install-script">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="11" rx="2"/><path d="M16 8V5H5v11h3"/></svg>
-                <span>Copy script</span>
-              </button>
+              <div class="code-panel-actions">
+                <a class="inspect-link" href="https://github.com/Jonconradt/bootstrap/blob/main/docs/install.sh" target="_blank" rel="noopener noreferrer">Inspect install.sh</a>
+                <button class="copy-button" type="button" data-copy-target="install-command">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="11" rx="2"/><path d="M16 8V5H5v11h3"/></svg>
+                  <span>Copy command</span>
+                </button>
+              </div>
             </div>
-            <pre id="install-script"><code>set -Eeuo pipefail
-
-owner=""
-if command -v gh >/dev/null 2>&amp;&amp; gh auth status >/dev/null 2>&amp;1; then
-  owner="$(gh api user --jq '.login' 2&gt;/dev/null || true)"
-fi
-owner="${owner:-$(git config --get github.user 2&gt;/dev/null || true)}"
-
-repository=""
-read -r -e -p "Repository (OWNER/NAME): " -i "${owner:+${owner}/}" repository
-repository="${repository:-${owner:+${owner}/}new-repository}"
-
-case "$repository" in
-  */*) ;;
-  *)
-    if [[ -n "$owner" ]]; then
-      repository="${owner}/${repository}"
-    else
-      read -r -e -p "Repository (OWNER/NAME): " repository
-    fi
-    ;;
-esac
-
-tmp="$(mktemp -d)"
-trap 'rm -rf "$tmp"' EXIT
-git clone https://github.com/Jonconradt/bootstrap.git "$tmp/bootstrap"
-cd "$tmp/bootstrap"
-./bootstrap.sh "$repository"</code></pre>
+            <pre id="install-command"><code>curl -fsSL -o /tmp/bootstrap-install.sh https://raw.githubusercontent.com/Jonconradt/bootstrap/main/docs/install.sh &amp;&amp; bash /tmp/bootstrap-install.sh</code></pre>
           </div>
         </div>
       </section>
@@ -172,7 +148,7 @@ cd "$tmp/bootstrap"
       <p>Start clean. Build consistently.</p>
     </footer>
 
-    <div class="copy-toast" role="status" aria-live="polite">Script copied</div>
+    <div class="copy-toast" role="status" aria-live="polite">Command copied</div>
     <script src="./script.js"></script>
   </body>
 </html>
