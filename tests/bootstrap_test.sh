@@ -11,6 +11,7 @@ cleanup() {
 trap cleanup EXIT
 
 bash -n "$ROOT/bootstrap.sh"
+test "$(tail -n 1 "$ROOT/bootstrap.sh")" = "# v0.0.0"
 find "$ROOT/templates" -type f -name '*.sh' -print0 |
   while IFS= read -r -d '' script; do bash -n "$script"; done
 
