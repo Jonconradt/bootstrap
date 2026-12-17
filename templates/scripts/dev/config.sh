@@ -45,6 +45,10 @@ printf 'Go: '
 go version
 printf 'Git: '
 git --version
-printf 'GitHub CLI: '
-gh --version | head -n 1
+if command -v gh >/dev/null 2>&1; then
+  printf 'GitHub CLI: '
+  gh --version | head -n 1
+else
+  printf 'GitHub CLI: not installed (install gh for GitHub operations)\n'
+fi
 printf 'Repository hooks configured at githooks/\n'

@@ -12,6 +12,12 @@ linters:
     - noctx
     - revive
     - sqlclosecheck
+  exclusions:
+    rules:
+      - path: _test\.go$
+        linters:
+          - forbidigo
+        text: 'do not patch production timing bugs with time\.(Sleep|AfterFunc)'
   settings:
     depguard:
       rules:

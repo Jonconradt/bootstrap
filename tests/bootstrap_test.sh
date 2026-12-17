@@ -15,6 +15,7 @@ find "$ROOT/templates" -type f -name '*.sh' -print0 |
   while IFS= read -r -d '' script; do bash -n "$script"; done
 
 "$ROOT/bootstrap.sh" --dry-run example/generated "$TARGET" >/dev/null
+test ! -e "$TARGET"
 ln -s "$ROOT" "$TEST_ROOT/bootstrap"
 ln -s bootstrap/bootstrap.sh "$TEST_ROOT/bootstrap.sh"
 "$TEST_ROOT/bootstrap.sh" --dry-run example/generated "$TARGET" >/dev/null
@@ -58,8 +59,58 @@ grep -F 'module github.com/example/generated' go.mod >/dev/null
 grep -F 'make verify' .github/workflows/ci.yml >/dev/null
 grep -F 'lint-changed' Makefile >/dev/null
 test -z "$(git remote)"
+for script in scripts/dev/*.sh scripts/release/*.sh githooks/*; do
+  test -x "$script"
+  test "$(git ls-tree HEAD "$script" | cut -d ' ' -f 1)" = 100755
+done
+
+mkdir "$TEST_ROOT/config-bin"
+for tool in uname apt-get sudo git go chmod; do
+  cat > "$TEST_ROOT/config-bin/$tool" <<'EOF'
+#!/bin/bash
+case "${0##*/}" in
+  uname) printf 'Linux\n' ;;
+  sudo) [[ "$*" != *" shellcheck gh" ]] ;;
+  git) [[ "${1:-}" != --version ]] || printf 'git mock\n' ;;
+  go) printf 'go mock\n' ;;
+esac
+EOF
+  chmod +x "$TEST_ROOT/config-bin/$tool"
+done
+output="$(PATH="$TEST_ROOT/config-bin" /bin/bash scripts/dev/config.sh)"
+grep -F 'GitHub CLI: not installed' <<<"$output" >/dev/null
+cat > "$TEST_ROOT/config-bin/gh" <<'EOF'
+#!/bin/bash
+printf 'gh mock\n'
+EOF
+chmod +x "$TEST_ROOT/config-bin/gh"
+ln -s "$(command -v head)" "$TEST_ROOT/config-bin/head"
+output="$(PATH="$TEST_ROOT/config-bin" /bin/bash scripts/dev/config.sh)"
+grep -F 'GitHub CLI: gh mock' <<<"$output" >/dev/null
 
 make --no-print-directory lint
+
+mkdir timingfixture
+cat > timingfixture/timing_test.go <<'EOF'
+package timingfixture
+
+import "time"
+
+func testTiming() {
+	time.Sleep(time.Second)
+	time.AfterFunc(time.Second, func() {})
+}
+EOF
+golangci=(go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run --allow-serial-runners --enable-only=forbidigo ./timingfixture/...)
+"${golangci[@]}"
+mv timingfixture/timing_test.go timingfixture/timing.go
+if output="$("${golangci[@]}" 2>&1)"; then
+  printf 'Production timing calls were accepted\n' >&2
+  exit 1
+fi
+grep -F 'do not patch production timing bugs with time.Sleep' <<<"$output" >/dev/null
+grep -F 'do not patch production timing bugs with time.AfterFunc' <<<"$output" >/dev/null
+rm -rf timingfixture
 
 output="$(bash scripts/dev/run-quiet.sh quiet-test sh -c 'printf "failure detail\n"; exit 7' 2>&1)" && {
   printf 'run-quiet unexpectedly succeeded\n' >&2

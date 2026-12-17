@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Bootstrap a production-ready Go repository with one command.">
+    <meta name="description" content="Bootstrap a Go repository with one command.">
     <title>Go Repository Bootstrap</title>
     <link rel="stylesheet" href="./styles.css">
   </head>
@@ -28,7 +28,7 @@
           <div class="eyebrow"><span></span>One command. A complete foundation.</div>
           <h1>Start Go projects<br><em>without the setup tax.</em></h1>
           <p class="hero-lede">
-            Turn a repository name into a clean, reproducible Go project with build
+            Turn a repository name into a Go project with build
             automation, quality gates, security checks, and GitHub-ready workflows.
           </p>
           <div class="hero-actions">
@@ -101,7 +101,7 @@
             <div class="feature-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24"><path d="M12 2v20M2 12h20"/><circle cx="12" cy="12" r="7"/></svg>
             </div>
-            <h3>Reproducible by default</h3>
+            <h3>Centralized configuration</h3>
             <p>Pin Go and tool versions, centralize configuration, and keep local checks aligned with automation.</p>
             <code>make config</code>
           </article>
@@ -115,7 +115,7 @@
             <h2>Your next Go repository is one prompt away.</h2>
             <p>In a macOS or Linux terminal, create and enter the directory where you keep your repositories, then run this command. Enter an owner and repository name, or enter just a name when <code>gh</code> has an authenticated user; a private GitHub repository is created by default.</p>
             <ul>
-              <li>Requires Git, Go, Bash, and GitHub CLI</li>
+              <li>Requires Git, Go, Bash 4+, and GitHub CLI; on macOS, install Bash with Homebrew and put it on <code>PATH</code></li>
               <li>Use <code>gh auth login</code> first</li>
               <li>Stores the template checkout in <code>~/.bootstrap</code> and creates a local <code>bootstrap.sh</code> link</li>
               <li>Reuse the link with <code>./bootstrap.sh OWNER/REPOSITORY</code> to create more projects</li>
