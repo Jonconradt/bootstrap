@@ -39,6 +39,23 @@ Language lint targets run when matching source files exist:
 make lint-multilang
 ```
 
+## Releases
+
+Before the first release, create the `stable` environment in GitHub repository
+settings and configure any required reviewers or deployment protection rules.
+Release from a clean checkout of the default branch after pushing HEAD to origin:
+
+```sh
+make release VERSION=v1.2.3
+git push origin v1.2.3
+```
+
+The workflow requires an annotated tag at the checked-out commit and verifies
+the binary's embedded version, source revision and checksum before publishing.
+It currently publishes a Linux runner binary only. Provenance attestations are
+not generated; OIDC permissions are deliberately omitted until attestation is
+implemented. Checksums provide integrity, not build provenance.
+
 Release rollback:
 
 ```text

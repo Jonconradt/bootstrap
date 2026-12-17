@@ -207,9 +207,20 @@ cat > "cmd/$repo/main.go" <<'EOF'
 // Package main implements the generated Go executable.
 package main
 
-import "fmt"
+import (
+	"flag"
+	"fmt"
+)
+
+var version = "dev"
 
 func main() {
+	showVersion := flag.Bool("version", false, "print version")
+	flag.Parse()
+	if *showVersion {
+		fmt.Println(version)
+		return
+	}
 	fmt.Println("Repository bootstrapped successfully")
 }
 EOF
