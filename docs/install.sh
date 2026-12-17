@@ -2,6 +2,8 @@
 
 set -Eeuo pipefail
 
+bootstrap_revision="29f76fa69787ec9f6387a955105faefac05fae39"
+
 if ! { exec 3</dev/tty; } 2>/dev/null; then
   printf 'An interactive terminal is required to enter the repository name.\n' >&2
   exit 1
@@ -95,11 +97,25 @@ if [[ -e "$bootstrap_directory" || -L "$bootstrap_directory" ]]; then
     printf 'Existing bootstrap path is not a usable Jonconradt/bootstrap checkout: %s\n' "$bootstrap_directory" >&2
     exit 1
   fi
-  printf '==> Reusing bootstrap repository: %s\n' "$bootstrap_directory"
+  checkout_action="Reusing"
 else
-  git clone --depth 1 https://github.com/Jonconradt/bootstrap.git "$bootstrap_directory"
-  printf '==> Installed bootstrap repository: %s\n' "$bootstrap_directory"
+  git init -q "$bootstrap_directory"
+  git -C "$bootstrap_directory" remote add origin https://github.com/Jonconradt/bootstrap.git
+  git -C "$bootstrap_directory" fetch --depth 1 origin "$bootstrap_revision"
+  git -C "$bootstrap_directory" checkout -q --detach FETCH_HEAD
+  checkout_action="Installed"
 fi
+
+head_revision="$(git -C "$bootstrap_directory" rev-parse --verify 'HEAD^{commit}' 2>/dev/null)" || head_revision=""
+checkout_status="$(git -C "$bootstrap_directory" status --porcelain --untracked-files=all --ignored --ignore-submodules=none)" || {
+  printf 'Cannot verify bootstrap checkout: %s\n' "$bootstrap_directory" >&2
+  exit 1
+}
+if [[ "$head_revision" != "$bootstrap_revision" || -n "$checkout_status" ]]; then
+  printf 'Bootstrap checkout must be clean and at pinned commit %s: %s\n' "$bootstrap_revision" "$bootstrap_directory" >&2
+  exit 1
+fi
+printf '==> %s bootstrap repository: %s\n' "$checkout_action" "$bootstrap_directory"
 
 if [[ ! -L "$bootstrap_link" ]]; then
   ln -s "$bootstrap_directory/bootstrap.sh" "$bootstrap_link"

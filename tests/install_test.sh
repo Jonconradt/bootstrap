@@ -11,7 +11,7 @@ export FIXTURE="$TEST_ROOT/fixture"
 export CAPTURE="$TEST_ROOT/capture"
 export HOME="$TEST_ROOT/home"
 mkdir -p "$HOME"
-export GIT_CONFIG_GLOBAL=/dev/null
+export GIT_CONFIG_GLOBAL="$TEST_ROOT/gitconfig"
 export PATH="$TEST_ROOT/bin:$PATH"
 mkdir -p "$FIXTURE/templates" "$TEST_ROOT/bin"
 
@@ -22,18 +22,24 @@ printf '%s\n' "$@" > "$CAPTURE"
 mkdir "$2"
 EOF
 chmod +x "$FIXTURE/bootstrap.sh"
+printf 'template\n' > "$FIXTURE/templates/example"
 "$REAL_GIT" -C "$FIXTURE" init -q
 "$REAL_GIT" -C "$FIXTURE" remote add origin https://github.com/Jonconradt/bootstrap.git
+"$REAL_GIT" -C "$FIXTURE" -c user.name=Test -c user.email=test@example.com add .
+"$REAL_GIT" -C "$FIXTURE" -c user.name=Test -c user.email=test@example.com commit -qm fixture
+fixture_revision="$("$REAL_GIT" -C "$FIXTURE" rev-parse HEAD)"
+sed "s/29f76fa69787ec9f6387a955105faefac05fae39/$fixture_revision/" "$ROOT/docs/install.sh" > "$TEST_ROOT/install.sh"
+"$REAL_GIT" config --global "url.file://$FIXTURE.insteadOf" https://github.com/Jonconradt/bootstrap.git
 
 cat > "$TEST_ROOT/bin/git" <<'EOF'
 #!/usr/bin/env bash
 set -Eeuo pipefail
-if [[ "$1" == clone ]]; then
-  cp -R "$FIXTURE" "$5"
-else
-  exec "$REAL_GIT" "$@"
+if [[ "${3:-}" == fetch ]]; then
+  printf '%s\n' "$@" > "$TEST_ROOT_FETCH"
 fi
+exec "$REAL_GIT" "$@"
 EOF
+export TEST_ROOT_FETCH="$TEST_ROOT/fetch-args"
 cat > "$TEST_ROOT/bin/gh" <<'EOF'
 #!/usr/bin/env bash
 if [[ "${TEST_GH_OWNER:-}" ]]; then
@@ -48,7 +54,7 @@ chmod +x "$TEST_ROOT/bin/git" "$TEST_ROOT/bin/gh"
 
 run_installer() {
   local directory="$1" input="$2" command
-  printf -v command 'cd %q && cat %q | bash' "$directory" "$ROOT/docs/install.sh"
+  printf -v command 'cd %q && cat %q | bash' "$directory" "$TEST_ROOT/install.sh"
   case "$(uname -s)" in
     Linux) printf '%s\n' "$input" | script -q -e -c "$command" /dev/null ;;
     Darwin) printf '%s\n' "$input" | script -q /dev/null bash -c "$command" ;;
@@ -60,6 +66,8 @@ bash -n "$ROOT/docs/install.sh"
 mkdir "$TEST_ROOT/projects"
 run_installer "$TEST_ROOT/projects" firehook/reverseproxy
 test -d "$HOME/.bootstrap/.git"
+test "$("$REAL_GIT" -C "$HOME/.bootstrap" rev-parse HEAD)" = "$fixture_revision"
+grep -Fx "$fixture_revision" "$TEST_ROOT_FETCH"
 test "$(readlink "$TEST_ROOT/projects/bootstrap.sh")" = "$HOME/.bootstrap/bootstrap.sh"
 test -d "$TEST_ROOT/projects/reverseproxy"
 test "$(sed -n '1p' "$CAPTURE")" = firehook/reverseproxy
@@ -67,6 +75,38 @@ test "$(sed -n '2p' "$CAPTURE")" = "$TEST_ROOT/projects/reverseproxy"
 
 run_installer "$TEST_ROOT/projects" firehook/another-project
 test -d "$TEST_ROOT/projects/another-project"
+
+printf 'modified\n' >> "$HOME/.bootstrap/bootstrap.sh"
+if run_installer "$TEST_ROOT/projects" firehook/dirty; then
+  printf 'Modified bootstrap checkout was accepted\n' >&2
+  exit 1
+fi
+"$REAL_GIT" -C "$HOME/.bootstrap" add bootstrap.sh
+if run_installer "$TEST_ROOT/projects" firehook/staged; then
+  printf 'Staged bootstrap changes were accepted\n' >&2
+  exit 1
+fi
+"$REAL_GIT" -C "$HOME/.bootstrap" reset -q --hard
+touch "$HOME/.bootstrap/templates/untracked"
+if run_installer "$TEST_ROOT/projects" firehook/untracked; then
+  printf 'Untracked bootstrap files were accepted\n' >&2
+  exit 1
+fi
+rm "$HOME/.bootstrap/templates/untracked"
+printf 'ignored\n' > "$HOME/.bootstrap/.git/info/exclude"
+touch "$HOME/.bootstrap/ignored"
+if run_installer "$TEST_ROOT/projects" firehook/ignored; then
+  printf 'Ignored bootstrap files were accepted\n' >&2
+  exit 1
+fi
+rm "$HOME/.bootstrap/ignored"
+"$REAL_GIT" -C "$HOME/.bootstrap" -c user.name=Test -c user.email=test@example.com commit --allow-empty -qm other
+if run_installer "$TEST_ROOT/projects" firehook/wrong-revision; then
+  printf 'Incorrect bootstrap revision was accepted\n' >&2
+  exit 1
+fi
+"$REAL_GIT" -C "$HOME/.bootstrap" reset -q --hard "$fixture_revision"
+
 export TEST_GH_OWNER=firehook
 run_installer "$TEST_ROOT/projects" project-with-default-owner
 test "$(sed -n '1p' "$CAPTURE")" = firehook/project-with-default-owner
