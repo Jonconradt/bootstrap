@@ -185,6 +185,25 @@ cd "$target"
 run git init --initial-branch="$branch"
 run git config core.hooksPath githooks
 
+escape_sed_replacement() {
+  local value="$1"
+  value="${value//\\/\\\\}"
+  value="${value//&/\\&}"
+  value="${value//|/\\|}"
+  printf '%s' "$value"
+}
+
+owner_replacement="$(escape_sed_replacement "$owner")"
+repo_replacement="$(escape_sed_replacement "$repo")"
+year="$(date +%Y)"
+for file in README.md FEATURES.md LICENSE SECURITY.md; do
+  sed -i.bak \
+    -e "s|{{REPOSITORY_OWNER}}|${owner_replacement}|g" \
+    -e "s|{{REPOSITORY_NAME}}|${repo_replacement}|g" \
+    -e "s|{{YEAR}}|${year}|g" "$file"
+  rm -f "${file}.bak"
+done
+
 if [[ -z "$(git config user.name || true)" ]]; then
   git config user.name "${GIT_AUTHOR_NAME:-Repository Bootstrap}"
 fi

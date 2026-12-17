@@ -1,6 +1,13 @@
-# Generated Go Repository
+# {{REPOSITORY_NAME}}
 
-This repository was created by the Go repository bootstrap.
+This repository was created for **{{REPOSITORY_OWNER}}/{{REPOSITORY_NAME}}** in
+{{YEAR}} by the Go repository bootstrap.
+
+## Post-bootstrap checklist
+
+- [ ] Replace the placeholder executable with the intended application behavior.
+- [ ] Update `FEATURES.md` and `ARCHITECTURE.md` to match the implementation.
+- [ ] Review repository configuration and GitHub settings before the first release.
 
 ## Setup
 
