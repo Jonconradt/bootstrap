@@ -12,7 +12,7 @@ exit "${MOCK_STATUS:-0}"
 EOF
 chmod +x "$TEST_ROOT/curl"
 export PATH="$TEST_ROOT:$PATH"
-IFS=. read -r major minor patch < <(awk '$1 == "go" {print $2}' "$ROOT/templates/go.mod")
+IFS=. read -r major minor patch < <(awk '$1 == "toolchain" {sub(/^go/, "", $2); print $2}' "$ROOT/templates/go.mod")
 
 for release in "go$major.$minor.$patch" "go$major.$((minor + 1)).0" "go$major.0.0"; do
   MOCK_RELEASE="$release" bash "$ROOT/scripts/check-go-version.sh" >/dev/null

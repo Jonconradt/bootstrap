@@ -61,8 +61,8 @@ not the script's location. Common alternatives:
 ~/code/bootstrap.sh --dry-run OWNER/REPOSITORY
 ```
 
-Use `--go-version X.Y.Z` to set the generated module's minimum Go version,
-toolchain, and `GO_VERSION` to the same release.
+Use `--go-version X.Y.Z` to set the generated module's minimum Go release
+series to `X.Y` and its toolchain and `GO_VERSION` to `X.Y.Z`.
 The template's Go version is checked weekly against the latest stable release;
 the check fails if it is more than one minor release behind.
 

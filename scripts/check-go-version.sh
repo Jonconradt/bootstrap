@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-template_version="$(awk '$1 == "go" {print $2}' "$root/templates/go.mod")"
+template_version="$(awk '$1 == "toolchain" {sub(/^go/, "", $2); print $2}' "$root/templates/go.mod")"
 if [[ ! "$template_version" =~ ^([1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
   printf 'Invalid template Go version: %s\n' "$template_version" >&2
   exit 1

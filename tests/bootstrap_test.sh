@@ -49,7 +49,7 @@ OWNERLESS_TARGET="${TEST_ROOT}/generated-ownerless"
 grep -F 'module github.com/example/generated' "$OWNERLESS_TARGET/go.mod" >/dev/null
 
 "$ROOT/bootstrap.sh" --no-github --go-version 1.27.4 example/custom "$TEST_ROOT/custom"
-grep -Fx 'go 1.27.4' "$TEST_ROOT/custom/go.mod" >/dev/null
+grep -Fx 'go 1.27' "$TEST_ROOT/custom/go.mod" >/dev/null
 grep -Fx 'toolchain go1.27.4' "$TEST_ROOT/custom/go.mod" >/dev/null
 grep -Fx 'GO_VERSION := 1.27.4' "$TEST_ROOT/custom/config.mk" >/dev/null
 
@@ -68,8 +68,8 @@ test -f .github/pull_request_template.md
 test -f scripts/eid-injector/main.go
 test -f scripts/eid-injector/main_test.go
 grep -F 'module github.com/example/generated' go.mod >/dev/null
-default_go_version="$(awk '$1 == "go" {print $2}' "$ROOT/templates/go.mod")"
-grep -Fx "go $default_go_version" go.mod >/dev/null
+default_go_version="$(awk '$1 == "toolchain" {sub(/^go/, "", $2); print $2}' "$ROOT/templates/go.mod")"
+grep -Fx "go ${default_go_version%.*}" go.mod >/dev/null
 grep -Fx "toolchain go$default_go_version" go.mod >/dev/null
 grep -Fx "GO_VERSION := $default_go_version" config.mk >/dev/null
 grep -F 'make verify' .github/workflows/ci.yml >/dev/null
