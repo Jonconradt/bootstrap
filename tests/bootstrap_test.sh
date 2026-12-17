@@ -14,10 +14,10 @@ bash -n "$ROOT/bootstrap.sh"
 find "$ROOT/templates" -type f -name '*.sh' -print0 |
   while IFS= read -r -d '' script; do bash -n "$script"; done
 
-"$ROOT/bootstrap.sh" --dry-run example/generated "$TARGET" >/dev/null
+"$ROOT/bootstrap.sh" --no-github --dry-run example/generated "$TARGET" >/dev/null
 ln -s "$ROOT" "$TEST_ROOT/bootstrap"
 ln -s bootstrap/bootstrap.sh "$TEST_ROOT/bootstrap.sh"
-"$TEST_ROOT/bootstrap.sh" --dry-run example/generated "$TARGET" >/dev/null
+"$TEST_ROOT/bootstrap.sh" --no-github --dry-run example/generated "$TARGET" >/dev/null
 
 mkdir "$TEST_ROOT/bin"
 cat > "$TEST_ROOT/bin/gh" <<'EOF'
@@ -41,6 +41,28 @@ OWNERLESS_TARGET="${TEST_ROOT}/generated-ownerless"
 grep -F 'module github.com/example/generated' "$OWNERLESS_TARGET/go.mod" >/dev/null
 
 "$TEST_ROOT/bootstrap.sh" --no-github --no-push example/generated "$TARGET"
+
+SOURCE="$TEST_ROOT/source"
+mkdir "$SOURCE"
+cp "$ROOT/bootstrap.sh" "$SOURCE/"
+cp -R "$ROOT/templates" "$SOURCE/"
+git -C "$SOURCE" init -q
+git -C "$SOURCE" add --all
+git -C "$SOURCE" -c user.name=Test -c user.email=test@example.invalid commit -qm fixture
+source_commit="$(git -C "$SOURCE" rev-parse HEAD)"
+"$SOURCE/bootstrap.sh" --no-github example/clean "$TEST_ROOT/clean"
+grep -Fx "commit=$source_commit" "$TEST_ROOT/clean/.bootstrap-version" >/dev/null
+grep -Fx 'state=clean' "$TEST_ROOT/clean/.bootstrap-version" >/dev/null
+git -C "$TEST_ROOT/clean" show HEAD:.bootstrap-version | grep -Fx "commit=$source_commit" >/dev/null
+printf 'local change\n' > "$SOURCE/templates/local-change"
+"$SOURCE/bootstrap.sh" --no-github example/dirty "$TEST_ROOT/dirty"
+grep -Fx "commit=$source_commit" "$TEST_ROOT/dirty/.bootstrap-version" >/dev/null
+grep -Fx 'state=dirty' "$TEST_ROOT/dirty/.bootstrap-version" >/dev/null
+test -f "$TEST_ROOT/dirty/local-change"
+rm -rf "$SOURCE/.git"
+"$SOURCE/bootstrap.sh" --no-github example/unknown "$TEST_ROOT/unknown"
+grep -Fx 'commit=unknown' "$TEST_ROOT/unknown/.bootstrap-version" >/dev/null
+grep -Fx 'state=unknown' "$TEST_ROOT/unknown/.bootstrap-version" >/dev/null
 
 cd "$TARGET"
 test "$(git rev-parse --is-inside-work-tree)" = "true"

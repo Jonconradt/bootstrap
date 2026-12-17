@@ -150,6 +150,22 @@ fi
 [[ -d "$TEMPLATE_DIR" ]] || die "template directory not found: $TEMPLATE_DIR"
 [[ ! -e "$target" ]] || die "target already exists: $target"
 
+bootstrap_commit="unknown"
+bootstrap_state="unknown"
+if [[ "$dry_run" != "1" ]]; then
+  source_root="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || true)"
+  if [[ "$source_root" == "$(cd "$SCRIPT_DIR" && pwd -P)" ]]; then
+    bootstrap_commit="$(git -C "$SCRIPT_DIR" rev-parse --verify HEAD 2>/dev/null || printf 'unknown')"
+    if source_changes="$(git -C "$SCRIPT_DIR" status --porcelain --untracked-files=normal 2>/dev/null)"; then
+      if [[ -n "$source_changes" ]]; then
+        bootstrap_state="dirty"
+      else
+        bootstrap_state="clean"
+      fi
+    fi
+  fi
+fi
+
 log "Preparing repository $owner/$repo"
 run mkdir -p "$target"
 
@@ -180,6 +196,8 @@ if [[ "$dry_run" == "1" ]]; then
   log "Dry run complete"
   exit 0
 fi
+
+printf 'commit=%s\nstate=%s\n' "$bootstrap_commit" "$bootstrap_state" > "$target/.bootstrap-version"
 
 cd "$target"
 run git init --initial-branch="$branch"
