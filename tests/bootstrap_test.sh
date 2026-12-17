@@ -52,6 +52,7 @@ grep -F 'module github.com/example/generated' "$OWNERLESS_TARGET/go.mod" >/dev/n
 grep -Fx 'go 1.27' "$TEST_ROOT/custom/go.mod" >/dev/null
 grep -Fx 'toolchain go1.27.4' "$TEST_ROOT/custom/go.mod" >/dev/null
 grep -Fx 'GO_VERSION := 1.27.4' "$TEST_ROOT/custom/config.mk" >/dev/null
+(cd "$TEST_ROOT/custom" && go mod tidy -diff)
 
 "$TEST_ROOT/bootstrap.sh" --no-github --no-push example/generated "$TARGET"
 
@@ -72,6 +73,7 @@ default_go_version="$(awk '$1 == "toolchain" {sub(/^go/, "", $2); print $2}' "$R
 grep -Fx "go ${default_go_version%.*}" go.mod >/dev/null
 grep -Fx "toolchain go$default_go_version" go.mod >/dev/null
 grep -Fx "GO_VERSION := $default_go_version" config.mk >/dev/null
+go mod tidy -diff
 grep -F 'make verify' .github/workflows/ci.yml >/dev/null
 grep -F 'lint-changed' Makefile >/dev/null
 test -z "$(git remote)"
