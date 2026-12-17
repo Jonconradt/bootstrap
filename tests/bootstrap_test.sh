@@ -15,6 +15,14 @@ find "$ROOT/templates" -type f -name '*.sh' -print0 |
   while IFS= read -r -d '' script; do bash -n "$script"; done
 
 "$ROOT/bootstrap.sh" --dry-run example/generated "$TARGET" >/dev/null
+for version in '' 1.27 1.27.5.1 go1.27.5 1.027.5 1.27.05 '1.27.5/evil' '--no-github'; do
+  if "$ROOT/bootstrap.sh" --go-version "$version" --dry-run example/generated "$TARGET" >"$TEST_ROOT/invalid-output" 2>&1; then
+    printf 'Invalid Go version was accepted: %s\n' "$version" >&2
+    exit 1
+  fi
+  grep -F -- '--go-version must be a Go release in X.Y.Z format' "$TEST_ROOT/invalid-output" >/dev/null
+done
+test ! -e "$TARGET"
 ln -s "$ROOT" "$TEST_ROOT/bootstrap"
 ln -s bootstrap/bootstrap.sh "$TEST_ROOT/bootstrap.sh"
 "$TEST_ROOT/bootstrap.sh" --dry-run example/generated "$TARGET" >/dev/null
@@ -40,6 +48,12 @@ OWNERLESS_TARGET="${TEST_ROOT}/generated-ownerless"
 )
 grep -F 'module github.com/example/generated' "$OWNERLESS_TARGET/go.mod" >/dev/null
 
+"$ROOT/bootstrap.sh" --no-github --go-version 1.27.4 example/custom "$TEST_ROOT/custom"
+grep -Fx 'go 1.27' "$TEST_ROOT/custom/go.mod" >/dev/null
+grep -Fx 'toolchain go1.27.4' "$TEST_ROOT/custom/go.mod" >/dev/null
+grep -Fx 'GO_VERSION := 1.27.4' "$TEST_ROOT/custom/config.mk" >/dev/null
+(cd "$TEST_ROOT/custom" && go mod tidy -diff)
+
 "$TEST_ROOT/bootstrap.sh" --no-github --no-push example/generated "$TARGET"
 
 cd "$TARGET"
@@ -55,6 +69,11 @@ test -f .github/pull_request_template.md
 test -f scripts/eid-injector/main.go
 test -f scripts/eid-injector/main_test.go
 grep -F 'module github.com/example/generated' go.mod >/dev/null
+default_go_version="$(awk '$1 == "toolchain" {sub(/^go/, "", $2); print $2}' "$ROOT/templates/go.mod")"
+grep -Fx "go ${default_go_version%.*}" go.mod >/dev/null
+grep -Fx "toolchain go$default_go_version" go.mod >/dev/null
+grep -Fx "GO_VERSION := $default_go_version" config.mk >/dev/null
+go mod tidy -diff
 grep -F 'make verify' .github/workflows/ci.yml >/dev/null
 grep -F 'lint-changed' Makefile >/dev/null
 test -z "$(git remote)"
@@ -128,7 +147,7 @@ cat > "$TEST_ROOT/mock-bin/go" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$GO_CALLS"
 case "$*" in
-  version) printf 'go version go%s linux/amd64\n' "${MOCK_GO_VERSION:-1.24.8}" ;;
+  version) printf 'go version go%s linux/amd64\n' "${MOCK_GO_VERSION:-1.28.8}" ;;
   'mod edit '*) exec "$REAL_GO" "$@" ;;
   'get -u ./...') exit "${MOCK_GET_STATUS:-0}" ;;
   'mod tidy') ;;
@@ -141,21 +160,21 @@ export REAL_GO="$real_go" GO_CALLS="$TEST_ROOT/go-calls"
   cd "$TEST_ROOT/update-check"
   export HOME="$TEST_ROOT/mock-home" PATH="$TEST_ROOT/mock-bin:$PATH"
   output="$(bash scripts/dev/update-go-dependencies.sh 2>&1)"
-  grep -Fx 'go 1.24.8' go.mod >/dev/null
-  grep -Fx 'toolchain go1.24.8' go.mod >/dev/null
-  grep -Fx 'GO_VERSION := 1.24.8' config.mk >/dev/null
+  grep -Fx 'go 1.28.8' go.mod >/dev/null
+  grep -Fx 'toolchain go1.28.8' go.mod >/dev/null
+  grep -Fx 'GO_VERSION := 1.28.8' config.mk >/dev/null
   grep -Fx 'get -u ./...' "$GO_CALLS" >/dev/null
   grep -Fx 'mod tidy' "$GO_CALLS" >/dev/null
   grep -F 'run golang.org/x/vuln/cmd/govulncheck@' "$GO_CALLS" >/dev/null
-  grep -F 'govulncheck passed with Go 1.24.8.' <<<"$output" >/dev/null
+  grep -F 'govulncheck passed with Go 1.28.8.' <<<"$output" >/dev/null
 
-  if output="$(MOCK_GO_VERSION=1.23.9 bash scripts/dev/update-go-dependencies.sh 2>&1)"; then
+  if output="$(MOCK_GO_VERSION=1.27.9 bash scripts/dev/update-go-dependencies.sh 2>&1)"; then
     printf 'Go version older than the module minimum was accepted\n' >&2
     exit 1
   fi
   grep -F 'older than the module minimum' <<<"$output" >/dev/null
-  grep -Fx 'go 1.24.8' go.mod >/dev/null
-  grep -Fx 'GO_VERSION := 1.24.8' config.mk >/dev/null
+  grep -Fx 'go 1.28.8' go.mod >/dev/null
+  grep -Fx 'GO_VERSION := 1.28.8' config.mk >/dev/null
 
   if output="$(MOCK_GET_STATUS=1 bash scripts/dev/update-go-dependencies.sh 2>&1)"; then
     printf 'Failed dependency update was accepted\n' >&2
