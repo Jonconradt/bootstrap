@@ -34,7 +34,6 @@ var levelNames = map[string]struct{}{
 }
 
 const canonicalEIDKey = "EID"
-const toolCommandResultTypeName = "toolCommandResult"
 
 var errNoChanges = errors.New("no changes")
 
@@ -58,12 +57,18 @@ func writeEIDLogf(w io.Writer, format string, args ...any) {
 
 func main() {
 	allMode := flag.Bool("all", false, "scan all .go files recursively from current directory")
+	root := flag.String("root", ".", "repository root for resolving files")
 	flag.Usage = func() {
-		_, _ = fmt.Fprintln(flag.CommandLine.Output(), "Usage: eid-injector [--all] [files.go ...] [EID=rn8kf5vA]")
+		_, _ = fmt.Fprintln(flag.CommandLine.Output(), "Usage: eid-injector [--root dir] [--all] [files.go ...] [EID=rn8kf5vA]")
 		_, _ = fmt.Fprintln(flag.CommandLine.Output(), "Ensures each slog log call ends with \"EID\", <code>. [EID=pdMQ4jAS]")
-		_, _ = fmt.Fprintln(flag.CommandLine.Output(), "In --all mode, it also validates/fixes logPersistenceError EIDs and de-duplicates literal EIDs globally. [EID=sIh9akd6]")
+		_, _ = fmt.Fprintln(flag.CommandLine.Output(), "In --all mode, it also de-duplicates literal EIDs globally. [EID=sIh9akd6]")
 	}
 	flag.Parse()
+
+	if err := os.Chdir(*root); err != nil {
+		writeEIDLogf(os.Stderr, "eid-injector: %v", err)
+		os.Exit(1)
+	}
 
 	files, err := resolveFiles(*allMode, flag.Args())
 	if err != nil {
@@ -132,13 +137,13 @@ func resolveFiles(allMode bool, args []string) ([]string, error) {
 				if base == ".git" || base == "vendor" || base == "node_modules" || base == "bin" || base == "releases" {
 					return filepath.SkipDir
 				}
+				if filepath.Clean(path) == filepath.Clean("tools/eid-injector") {
+					return filepath.SkipDir
+				}
 				return nil
 			}
 			base := filepath.Base(path)
 			if strings.HasPrefix(base, ".!") {
-				return nil
-			}
-			if filepath.Clean(path) == filepath.Clean("scripts/eid-injector/main.go") {
 				return nil
 			}
 			if strings.HasSuffix(path, ".go") {
@@ -240,19 +245,8 @@ func buildPlan(filename string, allMode bool) (*filePlan, error) {
 	if err != nil {
 		return nil, err
 	}
-	src := append([]byte(nil), originalSrc...)
-	precleanChanged := false
-
-	if allMode {
-		cleaned, changed := precleanInvalidLogPersistenceIDs(src)
-		if changed {
-			src = cleaned
-			precleanChanged = true
-		}
-	}
-
 	fset := token.NewFileSet()
-	f, err := parser.ParseFile(fset, filename, src, parser.ParseComments)
+	f, err := parser.ParseFile(fset, filename, originalSrc, parser.ParseComments)
 	if err != nil {
 		return nil, err
 	}
@@ -269,7 +263,7 @@ func buildPlan(filename string, allMode bool) (*filePlan, error) {
 		}
 	}
 
-	plan := &filePlan{filename: safePath, src: originalSrc, file: f, fset: fset, changed: precleanChanged}
+	plan := &filePlan{filename: safePath, src: originalSrc, file: f, fset: fset}
 
 	//nolint:nestif // AST traversal conditions remain explicit for safety.
 	if hasSlog {
@@ -299,46 +293,6 @@ func buildPlan(filename string, allMode bool) (*filePlan, error) {
 			if lit != nil {
 				plan.eids = append(plan.eids, lit)
 			}
-			return true
-		})
-	}
-
-	ast.Inspect(f, func(n ast.Node) bool {
-		lit, ok := n.(*ast.CompositeLit)
-		if !ok {
-			return true
-		}
-
-		changed, eidLit := normalizeToolCommandResultLiteral(lit)
-		if changed {
-			plan.changed = true
-		}
-		if eidLit != nil {
-			plan.eids = append(plan.eids, eidLit)
-		}
-		return true
-	})
-
-	if allMode {
-		ast.Inspect(f, func(n ast.Node) bool {
-			call, ok := n.(*ast.CallExpr)
-			if !ok || len(call.Args) == 0 {
-				return true
-			}
-			ident, ok := call.Fun.(*ast.Ident)
-			if !ok || ident.Name != "logPersistenceError" {
-				return true
-			}
-			lit, ok := call.Args[0].(*ast.BasicLit)
-			if !ok || lit.Kind != token.STRING {
-				return true
-			}
-			value, ok := parseStringLiteral(lit)
-			if !ok || !isValidEIDValue(value) {
-				lit.Value = strconv.Quote(mustRandAlphaNum(8))
-				plan.changed = true
-			}
-			plan.eids = append(plan.eids, lit)
 			return true
 		})
 	}
@@ -436,88 +390,6 @@ func normalizeSlogCall(call *ast.CallExpr) (bool, *ast.BasicLit) {
 	call.Args = append(call.Args, eidKey, eidValue)
 	updated = true
 	return updated, outLit
-}
-
-func normalizeToolCommandResultLiteral(lit *ast.CompositeLit) (bool, *ast.BasicLit) {
-	if !isToolCommandResultLiteral(lit) {
-		return false, nil
-	}
-
-	fields, ok := extractKeyedStructLiteralFields(lit)
-	if !ok {
-		return false, nil
-	}
-
-	if _, hasEID := fields[canonicalEIDKey]; hasEID {
-		return false, nil
-	}
-
-	errorValue, hasError := fields["Error"]
-	if !hasError || isNilLiteral(errorValue) {
-		return false, nil
-	}
-
-	if okValue, hasOK := fields["OK"]; hasOK {
-		okBool, known := boolLiteralValue(okValue)
-		if !known || okBool {
-			return false, nil
-		}
-	}
-
-	eidLit := &ast.BasicLit{Kind: token.STRING, Value: strconv.Quote(mustRandAlphaNum(8))}
-	lit.Elts = append(lit.Elts, &ast.KeyValueExpr{Key: ast.NewIdent(canonicalEIDKey), Value: eidLit})
-	return true, eidLit
-}
-
-func isToolCommandResultLiteral(lit *ast.CompositeLit) bool {
-	if lit == nil || lit.Type == nil {
-		return false
-	}
-
-	switch t := lit.Type.(type) {
-	case *ast.Ident:
-		return t.Name == toolCommandResultTypeName
-	case *ast.SelectorExpr:
-		return t.Sel != nil && t.Sel.Name == toolCommandResultTypeName
-	default:
-		return false
-	}
-}
-
-func extractKeyedStructLiteralFields(lit *ast.CompositeLit) (map[string]ast.Expr, bool) {
-	fields := make(map[string]ast.Expr, len(lit.Elts))
-	for _, elt := range lit.Elts {
-		kv, ok := elt.(*ast.KeyValueExpr)
-		if !ok {
-			return nil, false
-		}
-		key, ok := kv.Key.(*ast.Ident)
-		if !ok {
-			return nil, false
-		}
-		fields[key.Name] = kv.Value
-	}
-	return fields, true
-}
-
-func boolLiteralValue(expr ast.Expr) (bool, bool) {
-	id, ok := expr.(*ast.Ident)
-	if !ok {
-		return false, false
-	}
-	switch id.Name {
-	case "true":
-		return true, true
-	case "false":
-		return false, true
-	default:
-		return false, false
-	}
-}
-
-func isNilLiteral(expr ast.Expr) bool {
-	id, ok := expr.(*ast.Ident)
-	return ok && id.Name == "nil"
 }
 
 func normalizeTrailingEIDPair(args []ast.Expr) (bool, *ast.BasicLit, bool) {
@@ -724,39 +596,6 @@ func writePlan(plan *filePlan) (bool, error) {
 		return false, err
 	}
 	return true, nil
-}
-
-func precleanInvalidLogPersistenceIDs(src []byte) ([]byte, bool) {
-	needle := []byte(`logPersistenceError("`)
-	out := append([]byte(nil), src...)
-	changed := false
-	start := 0
-	for {
-		idx := bytes.Index(out[start:], needle)
-		if idx < 0 {
-			break
-		}
-		idx += start + len(needle)
-		end := idx
-		for end < len(out) {
-			if out[end] == '"' && (end == idx || out[end-1] != '\\') {
-				break
-			}
-			end++
-		}
-		if end >= len(out) {
-			break
-		}
-		candidate := string(out[idx:end])
-		if !isValidEIDValue(candidate) {
-			repl := []byte(mustRandAlphaNum(8))
-			out = append(out[:idx], append(repl, out[end:]...)...)
-			end = idx + len(repl)
-			changed = true
-		}
-		start = end + 1
-	}
-	return out, changed
 }
 
 func parseStringLiteral(lit *ast.BasicLit) (string, bool) {

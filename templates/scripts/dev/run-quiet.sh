@@ -24,7 +24,7 @@ if [[ "${V:-0}" == "1" || "${VERBOSE:-0}" == "1" ]]; then
 	exit $?
 fi
 
-log="$(mktemp "${TMPDIR:-/tmp}/ash-verify-${label//[^A-Za-z0-9_.-]/_}.XXXXXX")"
+log="$(mktemp "${TMPDIR:-/tmp}/bootstrap-verify-${label//[^A-Za-z0-9_.-]/_}.XXXXXX")"
 trap 'rm -f "$log"' EXIT
 
 run_command "$@" >"$log" 2>&1

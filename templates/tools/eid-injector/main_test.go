@@ -13,48 +13,6 @@ import (
 	"testing"
 )
 
-func TestBuildPlanAllModeMarksChangedWhenPrecleanRewritesInvalidPersistenceEID(t *testing.T) {
-	dir := t.TempDir()
-	file := filepath.Join(dir, "invalid.go")
-
-	prefix := "package main\n\nfunc f() {\n\tlogPersistenceError(\""
-	suffix := "\", \"msg\", nil)\n}\n"
-	invalid := []byte{0xff, 0xfe, 0xfd, 0xfc, 0xfb, 0xfa, 0xf0, 0xf1}
-	src := append([]byte(prefix), invalid...)
-	src = append(src, []byte(suffix)...)
-	if err := os.WriteFile(file, src, 0o600); err != nil {
-		t.Fatalf("write file: %v", err)
-	}
-
-	plan, err := buildPlan(file, true)
-	if err != nil {
-		t.Fatalf("buildPlan: %v", err)
-	}
-	if plan == nil {
-		t.Fatalf("expected non-nil plan")
-	}
-	if !plan.changed {
-		t.Fatalf("expected plan.changed=true when preclean rewrites invalid EID")
-	}
-
-	changed, err := writePlan(plan)
-	if err != nil {
-		t.Fatalf("writePlan: %v", err)
-	}
-	if !changed {
-		t.Fatalf("expected writePlan to persist preclean rewrite")
-	}
-
-	//nolint:gosec // Test files are created under t.TempDir.
-	out, err := os.ReadFile(file)
-	if err != nil {
-		t.Fatalf("read output: %v", err)
-	}
-	if strings.Contains(string(out), "\\xff") {
-		t.Fatalf("expected invalid escaped bytes to be replaced")
-	}
-}
-
 func TestCryptoRandIntAlwaysReturnsAnAlphaNumericIndex(t *testing.T) {
 	for range 100 {
 		got := cryptoRandInt(len(alphaNum))
@@ -102,7 +60,8 @@ func TestResolveFilesAllModeSkipsTempAndInjectorSource(t *testing.T) {
 
 	mustWrite("ok.go", "package main\n")
 	mustWrite(".!12345!bad.go", "package main\n")
-	mustWrite("scripts/eid-injector/main.go", "package main\n")
+	mustWrite("tools/eid-injector/main.go", "package main\n")
+	mustWrite("tools/eid-injector/main_test.go", "package main\n")
 
 	files, err := resolveFiles(true, nil)
 	if err != nil {
@@ -116,7 +75,7 @@ func TestResolveFilesAllModeSkipsTempAndInjectorSource(t *testing.T) {
 	if strings.Contains(joined, ".!12345!bad.go") {
 		t.Fatalf("did not expect temporary .! file in scan set")
 	}
-	if strings.Contains(joined, "scripts/eid-injector/main.go") {
+	if strings.Contains(joined, "tools/eid-injector/") {
 		t.Fatalf("did not expect injector source in scan set")
 	}
 }
@@ -396,154 +355,16 @@ func f() {
 	}
 }
 
-func TestBuildPlanInjectsEIDForToolCommandResultErrorWithExplicitOKFalse(t *testing.T) {
+func TestDedupeLiteralEIDsWithSlogInsertions(t *testing.T) {
 	dir := t.TempDir()
-	file := filepath.Join(dir, "tool_result_explicit_false.go")
+	file1 := filepath.Join(dir, "slog_a.go")
+	file2 := filepath.Join(dir, "slog_b.go")
 	src := `package main
 
-func f() toolCommandResult {
-	return toolCommandResult{OK: false, Error: "bad input"}
-}
-`
-	if err := os.WriteFile(file, []byte(src), 0o600); err != nil {
-		t.Fatalf("write file: %v", err)
-	}
+import "log/slog"
 
-	plan, err := buildPlan(file, false)
-	if err != nil {
-		t.Fatalf("buildPlan: %v", err)
-	}
-	if plan == nil || !plan.changed {
-		t.Fatalf("expected changed plan")
-	}
-	if _, err := writePlan(plan); err != nil {
-		t.Fatalf("writePlan: %v", err)
-	}
-
-	//nolint:gosec // Test files are created under t.TempDir.
-	out, err := os.ReadFile(file)
-	if err != nil {
-		t.Fatalf("read output: %v", err)
-	}
-	if !regexp.MustCompile(`EID:\s*"[A-Za-z0-9]{8}"`).Match(out) {
-		t.Fatalf("expected EID field to be injected, got:\n%s", string(out))
-	}
-}
-
-func TestBuildPlanInjectsEIDForToolCommandResultErrorWithoutOKField(t *testing.T) {
-	dir := t.TempDir()
-	file := filepath.Join(dir, "tool_result_missing_ok.go")
-	src := `package main
-
-func f() toolCommandResult {
-	return toolCommandResult{Command: "x", Error: "bad input"}
-}
-`
-	if err := os.WriteFile(file, []byte(src), 0o600); err != nil {
-		t.Fatalf("write file: %v", err)
-	}
-
-	plan, err := buildPlan(file, false)
-	if err != nil {
-		t.Fatalf("buildPlan: %v", err)
-	}
-	if plan == nil || !plan.changed {
-		t.Fatalf("expected changed plan")
-	}
-	if _, err := writePlan(plan); err != nil {
-		t.Fatalf("writePlan: %v", err)
-	}
-
-	//nolint:gosec // Test files are created under t.TempDir.
-	out, err := os.ReadFile(file)
-	if err != nil {
-		t.Fatalf("read output: %v", err)
-	}
-	if !regexp.MustCompile(`EID:\s*"[A-Za-z0-9]{8}"`).Match(out) {
-		t.Fatalf("expected EID field to be injected, got:\n%s", string(out))
-	}
-}
-
-func TestBuildPlanSkipsToolCommandResultWithOKTrue(t *testing.T) {
-	dir := t.TempDir()
-	file := filepath.Join(dir, "tool_result_ok_true.go")
-	src := `package main
-
-func f() toolCommandResult {
-	return toolCommandResult{OK: true, Error: "not an error path"}
-}
-`
-	if err := os.WriteFile(file, []byte(src), 0o600); err != nil {
-		t.Fatalf("write file: %v", err)
-	}
-
-	plan, err := buildPlan(file, false)
-	if !errors.Is(err, errNoChanges) {
-		t.Fatalf("expected errNoChanges, got plan=%v err=%v", plan, err)
-	}
-}
-
-func TestBuildPlanSkipsToolCommandResultWithExistingEID(t *testing.T) {
-	dir := t.TempDir()
-	file := filepath.Join(dir, "tool_result_existing_eid.go")
-	src := `package main
-
-func f() toolCommandResult {
-	return toolCommandResult{OK: false, Error: "bad input", EID: "AB12CD34"}
-}
-`
-	if err := os.WriteFile(file, []byte(src), 0o600); err != nil {
-		t.Fatalf("write file: %v", err)
-	}
-
-	plan, err := buildPlan(file, false)
-	if !errors.Is(err, errNoChanges) {
-		t.Fatalf("expected errNoChanges, got plan=%v err=%v", plan, err)
-	}
-}
-
-func TestBuildPlanInjectsEIDForToolCommandResultDynamicErrorExpr(t *testing.T) {
-	dir := t.TempDir()
-	file := filepath.Join(dir, "tool_result_dynamic_error.go")
-	src := `package main
-
-func f(err error) toolCommandResult {
-	return toolCommandResult{OK: false, Error: err.Error()}
-}
-`
-	if err := os.WriteFile(file, []byte(src), 0o600); err != nil {
-		t.Fatalf("write file: %v", err)
-	}
-
-	plan, err := buildPlan(file, false)
-	if err != nil {
-		t.Fatalf("buildPlan: %v", err)
-	}
-	if plan == nil || !plan.changed {
-		t.Fatalf("expected changed plan")
-	}
-	if _, err := writePlan(plan); err != nil {
-		t.Fatalf("writePlan: %v", err)
-	}
-
-	//nolint:gosec // Test files are created under t.TempDir.
-	out, err := os.ReadFile(file)
-	if err != nil {
-		t.Fatalf("read output: %v", err)
-	}
-	if !regexp.MustCompile(`EID:\s*"[A-Za-z0-9]{8}"`).Match(out) {
-		t.Fatalf("expected EID field to be injected, got:\n%s", string(out))
-	}
-}
-
-func TestDedupeLiteralEIDsWithToolCommandResultInsertions(t *testing.T) {
-	dir := t.TempDir()
-	file1 := filepath.Join(dir, "tool_result_a.go")
-	file2 := filepath.Join(dir, "tool_result_b.go")
-	src := `package main
-
-func f() toolCommandResult {
-	return toolCommandResult{OK: false, Error: "bad input"}
+func f() {
+	slog.Error("bad input")
 }
 `
 	if err := os.WriteFile(file1, []byte(src), 0o600); err != nil {
