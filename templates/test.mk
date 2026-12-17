@@ -13,4 +13,4 @@ test-fuzz:
 	@bash scripts/dev/fuzz.sh $(FUZZ_SECONDS)
 
 benchmark:
-	@bash scripts/dev/run-quiet.sh "benchmark" go test -p=1 -cpu=1 -bench=. -benchmem ./...
+	@bash scripts/dev/benchmark.sh

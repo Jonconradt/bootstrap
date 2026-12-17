@@ -40,7 +40,7 @@ verify-race:
 	@bash scripts/dev/run-quiet.sh "test-race" $(MAKE) --no-print-directory test-race
 
 verify-cover:
-	@bash scripts/dev/run-quiet.sh "test-cover" $(MAKE) --no-print-directory test-cover
+	@$(MAKE) --no-print-directory test-cover
 
 verify-vet:
 	@bash scripts/dev/run-quiet.sh "vet" $(MAKE) --no-print-directory vet
@@ -52,10 +52,10 @@ verify-security:
 	@bash scripts/dev/run-quiet.sh "security" $(MAKE) --no-print-directory security
 
 verify-fuzz:
-	@bash scripts/dev/run-quiet.sh "test-fuzz" $(MAKE) --no-print-directory test-fuzz
+	@$(MAKE) --no-print-directory test-fuzz
 
-verify-benchmark: verify-lint verify-test verify-race verify-cover verify-vet verify-staticcheck verify-security verify-fuzz
-	@bash scripts/dev/run-quiet.sh "benchmark" $(MAKE) --no-print-directory benchmark
+verify-benchmark:
+	@$(MAKE) --no-print-directory benchmark
 
 verify-ci:
 	@$(MAKE) --no-print-directory pre-push

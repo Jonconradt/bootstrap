@@ -24,7 +24,10 @@ make release
 ```
 
 `make verify` runs the complete verification gate, including race tests,
-changed-package coverage, and fuzz tests.
+coverage, fuzz tests, and benchmarks. Coverage requires 80% of application
+statements outside `cmd/` and `scripts/`, excluding entry points and developer
+tools; it is skipped until there are application statements to measure.
+Fuzzing and benchmarks are skipped when no targets exist.
 
 ## Repository guidance
 
