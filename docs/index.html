@@ -115,11 +115,12 @@
             <h2>Your next Go repository is one prompt away.</h2>
             <p>In a macOS or Linux terminal, create and enter the directory where you keep your repositories, then run this command. Enter an owner and repository name, or enter just a name when <code>gh</code> has an authenticated user; a private GitHub repository is created by default.</p>
             <ul>
-              <li>Requires Git, Go, Bash, and GitHub CLI</li>
+              <li>Requires Git, Go, Bash, curl, shasum, and GitHub CLI</li>
               <li>Use <code>gh auth login</code> first</li>
               <li>Stores the template checkout in <code>~/.bootstrap</code> and creates a local <code>bootstrap.sh</code> link</li>
               <li>Reuse the link with <code>./bootstrap.sh OWNER/REPOSITORY</code> to create more projects</li>
-              <li>Existing valid bootstrap checkouts are reused without updating; conflicting paths are not overwritten</li>
+              <li>Only clean checkouts at the pinned commit are reused; conflicting paths are not overwritten</li>
+              <li><a href="https://b00tstr4p.com/install.sh.sha256">Published SHA-256</a> &mdash; compare the digest with the trusted GitHub README</li>
             </ul>
           </div>
 
@@ -134,7 +135,13 @@
                 </button>
               </div>
             </div>
-            <pre id="install-command"><code>curl -fsSL https://b00tstr4p.com/install.sh | bash</code></pre>
+            <pre id="install-command"><code>(
+  tmp="$(mktemp -d)" || exit 1
+  trap 'rm -rf "$tmp"' EXIT
+  curl -fsSL https://b00tstr4p.com/install.sh -o "$tmp/install.sh" &amp;&amp;
+    printf '%s  %s\n' 'f2b5799dea3eb96172a6723e304b2e06427c96ab3468e07de4f1097b82274d86' "$tmp/install.sh" | shasum -a 256 -c &amp;&amp;
+    bash "$tmp/install.sh"
+)</code></pre>
           </div>
         </div>
       </section>

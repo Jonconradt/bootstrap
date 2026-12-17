@@ -8,18 +8,25 @@ repository whose remotes and commits cannot affect this bootstrap repository.
 
 - Bash 4 or later
 - Git
+- curl and `shasum` (for the installer)
 - Go
 - GitHub CLI (`gh`) with `gh auth login` unless `--no-github` is used
 
 ## Quick start
 
 ```sh
-curl -fsSL https://b00tstr4p.com/install.sh | bash
+(
+  tmp="$(mktemp -d)" || exit 1
+  trap 'rm -rf "$tmp"' EXIT
+  curl -fsSL https://b00tstr4p.com/install.sh -o "$tmp/install.sh" &&
+    printf '%s  %s\n' 'f2b5799dea3eb96172a6723e304b2e06427c96ab3468e07de4f1097b82274d86' "$tmp/install.sh" | shasum -a 256 -c &&
+    bash "$tmp/install.sh"
+)
 ```
 
 Enter `<owner>/<repository>` at the prompt. The installer reads from the
-terminal even though the script is piped from curl; an interactive terminal is
-required. It clones the bootstrap repository into `~/.bootstrap` and
+terminal; an interactive terminal is required. It checks out a pinned commit
+of the bootstrap repository into `~/.bootstrap` and
 creates a private GitHub repository by default:
 
 ```text
@@ -41,12 +48,19 @@ cd ~/code
 ./bootstrap.sh <owner>/<repository2>
 ```
 
-The installer reuses an existing `~/.bootstrap` checkout if its origin is the
-canonical GitHub HTTPS or SSH URL for this repository and its templates and
-executable script are present. It does not update the checkout. A correct
-existing link is reused; conflicting files, links, or target directories cause
-an error rather than being overwritten. If an older checkout does not support
-running through the link, update it manually before using the installer.
+The installer reuses an existing `~/.bootstrap` checkout only if its origin is
+the canonical GitHub HTTPS or SSH URL, its HEAD matches the pinned commit, and
+its working tree has no tracked changes or untracked or ignored files. It does
+not update the checkout. A correct existing link is reused; conflicting paths
+cause an error rather than being overwritten. Move or remove an incompatible
+checkout before reinstalling, after preserving any changes you need.
+
+The SHA-256 is also published at
+[`install.sh.sha256`](https://b00tstr4p.com/install.sh.sha256). Compare the
+expected digest with a trusted copy of this README before downloading: a
+checksum obtained only from the same compromised site cannot authenticate the
+script. When changing `docs/install.sh`, update the checksum file and both
+quick-start commands (`shasum -a 256 docs/install.sh`).
 
 ## Direct use
 

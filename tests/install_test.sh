@@ -63,6 +63,10 @@ run_installer() {
 }
 
 bash -n "$ROOT/docs/install.sh"
+(cd "$ROOT/docs" && shasum -a 256 -c install.sh.sha256)
+checksum="$(cut -d ' ' -f 1 "$ROOT/docs/install.sh.sha256")"
+grep -F "$checksum" "$ROOT/README.md" >/dev/null
+grep -F "$checksum" "$ROOT/docs/index.html" >/dev/null
 mkdir "$TEST_ROOT/projects"
 run_installer "$TEST_ROOT/projects" firehook/reverseproxy
 test -d "$HOME/.bootstrap/.git"
@@ -116,8 +120,9 @@ if run_installer "$TEST_ROOT/projects" firehook/reverseproxy; then
   exit 1
 fi
 
-mkdir -p "$HOME/.bootstrap"
-if run_installer "$TEST_ROOT/invalid" firehook/project; then
+rm -rf "$HOME/.bootstrap"
+mkdir "$HOME/.bootstrap"
+if run_installer "$TEST_ROOT/projects" firehook/project; then
   printf 'Invalid bootstrap checkout was accepted\n' >&2
   exit 1
 fi
