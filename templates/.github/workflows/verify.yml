@@ -1,6 +1,8 @@
 name: Verify
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '0 3 * * *'
 permissions:
   contents: read
 jobs:
@@ -12,4 +14,8 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
+          cache-dependency-path: |
+            go.mod
+            go.sum
+            config.mk
       - run: make verify
