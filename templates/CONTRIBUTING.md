@@ -10,6 +10,12 @@ dependencies and `config.mk`, and reruns the scan. Review the resulting changes;
 if a command fails, earlier changes remain in the working tree. Other scan
 failures, such as network errors, may require separate investigation.
 
+The weekly Tool pin freshness workflow checks the tool versions in `config.mk`
+against their latest stable releases. Run `bash scripts/dev/check-tool-pins.sh`
+to check locally (requires `gh`, `curl`, and `jq`; authenticate `gh` to avoid
+GitHub API rate limits). Review and update mismatched pins manually; lookup
+failures also fail the check. Go toolchain updates are handled separately.
+
 ## Required changes
 
 - Add regression tests for runtime behavior.

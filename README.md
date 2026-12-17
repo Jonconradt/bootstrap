@@ -81,3 +81,8 @@ make build
 make install
 make release
 ```
+
+The weekly Tool pin freshness workflow checks the generated template's
+`config.mk` tool versions. Run it locally with
+`bash templates/scripts/dev/check-tool-pins.sh templates/config.mk`; see the
+template's `CONTRIBUTING.md` for prerequisites and update guidance.
