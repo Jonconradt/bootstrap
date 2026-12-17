@@ -27,6 +27,7 @@ jobs:
       - run: sha256sum "$(make --no-print-directory release-binary)" > SHA256SUMS
       - run: sha256sum --check SHA256SUMS
       - name: Create draft release
+        id: create_draft
         run: gh release create "${GITHUB_REF_NAME}" "$(make --no-print-directory release-binary)" SHA256SUMS --draft --verify-tag --title "Release ${GITHUB_REF_NAME}"
         env:
           GH_TOKEN: ${{ github.token }}
@@ -35,9 +36,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
       - name: Remove failed draft
-        if: failure()
+        if: failure() && steps.create_draft.outcome == 'success'
         run: |
-          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+          if [[ "$(gh release view "${GITHUB_REF_NAME}" --json isDraft --jq .isDraft)" == true ]]; then
             gh release delete "${GITHUB_REF_NAME}" --yes
           fi
         env:

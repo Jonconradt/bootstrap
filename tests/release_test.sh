@@ -79,5 +79,7 @@ fi
 EOF
 go build -o dist/release-test ./cmd/release-test
 expect_failure 'binary version does not match' env PATH="$TEST_ROOT/bin:$PATH" bash scripts/release/package.sh v1.0.0
+go build -buildvcs=false -ldflags '-X main.version=v1.0.0' -o dist/release-test ./cmd/release-test
+expect_failure 'incorrect source metadata' env PATH="$TEST_ROOT/bin:$PATH" bash scripts/release/package.sh v1.0.0
 
 printf 'release test passed\n'
