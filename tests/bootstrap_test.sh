@@ -14,10 +14,10 @@ bash -n "$ROOT/bootstrap.sh"
 find "$ROOT/templates" -type f -name '*.sh' -print0 |
   while IFS= read -r -d '' script; do bash -n "$script"; done
 
-"$ROOT/bootstrap.sh" --dry-run example/generated "$TARGET" >/dev/null
+"$ROOT/bootstrap.sh" --no-github --dry-run example/generated "$TARGET" >/dev/null
 ln -s "$ROOT" "$TEST_ROOT/bootstrap"
 ln -s bootstrap/bootstrap.sh "$TEST_ROOT/bootstrap.sh"
-"$TEST_ROOT/bootstrap.sh" --dry-run example/generated "$TARGET" >/dev/null
+"$TEST_ROOT/bootstrap.sh" --no-github --dry-run example/generated "$TARGET" >/dev/null
 
 mkdir "$TEST_ROOT/bin"
 cat > "$TEST_ROOT/bin/gh" <<'EOF'
