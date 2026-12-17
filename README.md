@@ -11,6 +11,15 @@ repository whose remotes and commits cannot affect this bootstrap repository.
 - Go
 - GitHub CLI (`gh`) with `gh auth login` unless `--no-github` is used
 
+macOS includes Bash 3.2. Install a newer Bash with Homebrew and put it first
+on `PATH` before running the installer or generated links:
+
+```sh
+brew install bash
+export PATH="$(brew --prefix)/bin:$PATH"
+bash --version
+```
+
 ## Quick start
 
 ```sh
@@ -48,6 +57,22 @@ existing link is reused; conflicting files, links, or target directories cause
 an error rather than being overwritten. If an older checkout does not support
 running through the link, update it manually before using the installer.
 
+## Update, uninstall, and troubleshooting
+
+- Update the checkout with `git -C ~/.bootstrap pull --ff-only` after reviewing
+  any local changes. Existing generated repositories are not updated.
+- To uninstall, remove the `bootstrap.sh` links you created and then remove
+  `~/.bootstrap`. Generated repositories and GitHub repositories are separate
+  and are not removed.
+- If an existing checkout, link, or target causes an error, inspect the path
+  and move or remove it only if it is no longer needed. For GitHub operations,
+  install `gh` and run `gh auth login`; use `--no-github` for local-only use.
+- On Debian/Ubuntu, `make config` can complete without `gh` if the package is
+  unavailable. Install GitHub CLI separately if you need GitHub operations.
+
+The original `specification.md` is not included in this repository; the README
+and templates describe the available interface.
+
 ## Direct use
 
 You can also clone this repository manually and run its script. The target
@@ -81,3 +106,8 @@ make build
 make install
 make release
 ```
+
+`make lint` uses golangci-lint's standard checks, including vet and
+staticcheck. The standalone `make vet` and `make staticcheck` targets remain
+available. Contextcheck and gocritic are not enabled by default; errcheck is
+part of the standard set.

@@ -27,7 +27,7 @@ test:
 security:
 	@$(MAKE) --no-print-directory security-go
 
-verify: verify-lint verify-test verify-race verify-cover verify-vet verify-staticcheck verify-security verify-fuzz verify-benchmark
+verify: verify-lint verify-test verify-race verify-cover verify-security verify-fuzz verify-benchmark
 	@echo "verify: all checks passed"
 
 verify-lint:
@@ -54,7 +54,7 @@ verify-security:
 verify-fuzz:
 	@bash scripts/dev/run-quiet.sh "test-fuzz" $(MAKE) --no-print-directory test-fuzz
 
-verify-benchmark: verify-lint verify-test verify-race verify-cover verify-vet verify-staticcheck verify-security verify-fuzz
+verify-benchmark: verify-lint verify-test verify-race verify-cover verify-security verify-fuzz
 	@bash scripts/dev/run-quiet.sh "benchmark" $(MAKE) --no-print-directory benchmark
 
 verify-ci:

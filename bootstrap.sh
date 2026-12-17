@@ -42,7 +42,7 @@ log() {
 }
 
 run() {
-  if [[ "${DRY_RUN}" == "1" ]]; then
+  if [[ "$dry_run" == "1" ]]; then
     printf 'dry-run:'
     printf ' %q' "$@"
     printf '\n'
@@ -57,7 +57,6 @@ go_version=""
 github="1"
 push="1"
 dry_run="0"
-DRY_RUN="0"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -90,8 +89,6 @@ while [[ $# -gt 0 ]]; do
       ;;
   esac
 done
-
-DRY_RUN="$dry_run"
 
 [[ -n "${repository_arg:-}" ]] || { usage >&2; exit 2; }
 
@@ -153,28 +150,7 @@ fi
 log "Preparing repository $owner/$repo"
 run mkdir -p "$target"
 
-copy_template() {
-  local source="$1"
-  local destination="$2"
-  if [[ -d "$source" ]]; then
-    run mkdir -p "$destination"
-    if [[ "$DRY_RUN" == "1" ]]; then
-      run cp -R "$source/." "$destination/"
-    else
-      cp -R "$source/." "$destination/"
-    fi
-  else
-    run mkdir -p "$(dirname "$destination")"
-    if [[ "$DRY_RUN" == "1" ]]; then
-      run cp "$source" "$destination"
-    else
-      cp "$source" "$destination"
-    fi
-  fi
-}
-
-DRY_RUN="$dry_run"
-copy_template "${TEMPLATE_DIR}/." "$target/"
+run cp -R "${TEMPLATE_DIR}/." "$target/"
 
 if [[ "$dry_run" == "1" ]]; then
   log "Dry run complete"
@@ -219,7 +195,7 @@ cat > internal/doc.go <<'EOF'
 package internal
 EOF
 
-run chmod +x scripts/dev/*.sh 2>/dev/null || true
+run chmod +x scripts/dev/*.sh scripts/release/*.sh githooks/*
 run git add --all
 
 if ! git diff --cached --quiet; then
