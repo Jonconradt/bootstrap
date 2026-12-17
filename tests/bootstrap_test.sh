@@ -14,10 +14,10 @@ bash -n "$ROOT/bootstrap.sh"
 find "$ROOT/templates" -type f -name '*.sh' -print0 |
   while IFS= read -r -d '' script; do bash -n "$script"; done
 
-"$ROOT/bootstrap.sh" --dry-run example/generated "$TARGET" >/dev/null
+"$ROOT/bootstrap.sh" --dry-run --no-github example/generated "$TARGET" >/dev/null
 ln -s "$ROOT" "$TEST_ROOT/bootstrap"
 ln -s bootstrap/bootstrap.sh "$TEST_ROOT/bootstrap.sh"
-"$TEST_ROOT/bootstrap.sh" --dry-run example/generated "$TARGET" >/dev/null
+"$TEST_ROOT/bootstrap.sh" --dry-run --no-github example/generated "$TARGET" >/dev/null
 
 mkdir "$TEST_ROOT/bin"
 cat > "$TEST_ROOT/bin/gh" <<'EOF'
@@ -52,12 +52,19 @@ test -f .golangci.yml
 test -f AGENTS.md
 test -f FEATURES.md
 test -f .github/pull_request_template.md
-test -f scripts/eid-injector/main.go
-test -f scripts/eid-injector/main_test.go
+test -f tools/eid-injector/main.go
+test -f tools/eid-injector/main_test.go
+test -f tools/eid-injector/go.mod
+test ! -e scripts/eid-injector
 grep -F 'module github.com/example/generated' go.mod >/dev/null
 grep -F 'make verify' .github/workflows/ci.yml >/dev/null
 grep -F 'lint-changed' Makefile >/dev/null
 test -z "$(git remote)"
+if go list ./... | grep -F 'eid-injector' >/dev/null; then
+  printf 'injector was included in the generated module\n' >&2
+  exit 1
+fi
+go -C tools/eid-injector test ./...
 
 make --no-print-directory lint
 
@@ -71,7 +78,7 @@ grep -F 'failure detail' <<<"$output" >/dev/null
 output="$(VERBOSE=1 bash scripts/dev/run-quiet.sh verbose-test sh -c 'printf "verbose detail\n"' 2>&1)"
 grep -F 'verbose detail' <<<"$output" >/dev/null
 
-cat > cmd/generated/eid_hook_fixture_test.go <<'EOF'
+cat > 'cmd/generated/eid hook fixture_test.go' <<'EOF'
 package main
 
 import (
@@ -88,9 +95,12 @@ func TestLogForEIDHook(t *testing.T) {
 	logForEIDHook()
 }
 EOF
-git add cmd/generated/eid_hook_fixture_test.go
+git add 'cmd/generated/eid hook fixture_test.go'
 git commit -m "test: exercise EID pre-commit hook" >/dev/null
-grep -E '"EID", "[A-Za-z0-9]{8}"' cmd/generated/eid_hook_fixture_test.go >/dev/null
+grep -E '"EID", "[A-Za-z0-9]{8}"' 'cmd/generated/eid hook fixture_test.go' >/dev/null
+
+go -C tools/eid-injector run . --root ../.. --all
+git diff --exit-code -- tools/eid-injector
 
 git diff --exit-code
 git diff --cached --exit-code
