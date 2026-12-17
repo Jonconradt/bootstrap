@@ -17,5 +17,10 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-      - run: make config
-      - run: make verify
+          cache-dependency-path: |
+            go.mod
+            go.sum
+            config.mk
+            .github/workflows/ci.yml
+      - run: command -v shellcheck
+      - run: make verify-ci

@@ -16,7 +16,7 @@ config:
 	@bash scripts/dev/config.sh
 
 lint:
-	@$(MAKE) --no-print-directory lint-go lint-shell lint-docs lint-markdown lint-yaml lint-json lint-html lint-javascript lint-python lint-actions
+	@$(MAKE) --no-print-directory lint-go lint-shell lint-docs lint-yaml lint-json lint-javascript lint-python lint-actions
 
 lint-multilang:
 	@$(MAKE) --no-print-directory lint-markdown lint-yaml lint-json lint-html lint-javascript lint-python lint-actions
@@ -58,7 +58,7 @@ verify-benchmark: verify-lint verify-test verify-race verify-cover verify-vet ve
 	@bash scripts/dev/run-quiet.sh "benchmark" $(MAKE) --no-print-directory benchmark
 
 verify-ci:
-	@$(MAKE) --no-print-directory pre-push
+	@$(MAKE) --no-print-directory lint-go-format lint-shell lint-docs lint-json vet test
 
 
 build:

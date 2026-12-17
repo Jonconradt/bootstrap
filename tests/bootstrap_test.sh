@@ -55,7 +55,35 @@ test -f .github/pull_request_template.md
 test -f scripts/eid-injector/main.go
 test -f scripts/eid-injector/main_test.go
 grep -F 'module github.com/example/generated' go.mod >/dev/null
-grep -F 'make verify' .github/workflows/ci.yml >/dev/null
+grep -F 'make verify-ci' .github/workflows/ci.yml >/dev/null
+if grep -E 'make config|make verify$|npx' .github/workflows/ci.yml >/dev/null; then
+  printf 'CI includes a full or installation gate\n' >&2
+  exit 1
+fi
+grep -F 'make verify' .github/workflows/verify.yml >/dev/null
+grep -F 'schedule:' .github/workflows/verify.yml >/dev/null
+for workflow in .github/workflows/ci.yml .github/workflows/verify.yml .github/workflows/release.yml; do
+  grep -F 'cache-dependency-path:' "$workflow" >/dev/null
+  grep -F 'go.mod' "$workflow" >/dev/null
+  grep -F 'config.mk' "$workflow" >/dev/null
+  grep -F "$workflow" "$workflow" >/dev/null
+done
+for workflow in .github/workflows/verify.yml .github/workflows/release.yml; do
+  grep -F 'path: ~/.cache/uv' "$workflow" >/dev/null
+done
+fast_gate="$(make -n --no-print-directory verify-ci)"
+for target in lint-go-format lint-shell lint-docs lint-json vet test; do
+  grep -w "$target" <<<"$fast_gate" >/dev/null
+done
+if grep -E 'npx|apt-get|make config|lint-markdown|lint-html' <<<"$fast_gate" >/dev/null; then
+  printf 'Fast CI gate includes a download or installation step\n' >&2
+  exit 1
+fi
+default_lint="$(make -n --no-print-directory lint)"
+if grep -E 'npx|lint-markdown|lint-html' <<<"$default_lint" >/dev/null; then
+  printf 'Default lint includes npm-based checks\n' >&2
+  exit 1
+fi
 grep -F 'lint-changed' Makefile >/dev/null
 test -z "$(git remote)"
 
