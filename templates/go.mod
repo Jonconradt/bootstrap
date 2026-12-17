@@ -1,5 +1,5 @@
 module example.invalid/bootstrap
 
-go 1.23.0
+go 1.27.5
 
-toolchain go1.23.6
+toolchain go1.27.5

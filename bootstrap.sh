@@ -22,7 +22,7 @@ Options:
   --public               Create a public GitHub repository
   --private              Create a private GitHub repository (default)
   --branch NAME          Initial branch name (default: main)
-  --go-version VERSION   Go toolchain version (default: from go.mod)
+  --go-version X.Y.Z     Go minimum and toolchain version (default: from go.mod)
   --no-github            Create only a local repository
   --no-push              Initialize and commit locally, but do not push
   --dry-run              Print actions without changing files
@@ -71,6 +71,8 @@ while [[ $# -gt 0 ]]; do
     --go-version)
       [[ $# -ge 2 ]] || die "--go-version requires a value"
       go_version="$2"
+      [[ "$go_version" =~ ^[1-9][0-9]*\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] ||
+        die "--go-version must be a Go release in X.Y.Z format"
       shift 2
       ;;
     --no-github) github="0"; push="0"; shift ;;
@@ -193,8 +195,11 @@ if [[ -z "$(git config user.email || true)" ]]; then
 fi
 
 if [[ -n "$go_version" ]]; then
+  sed -i.bak "s/^go [0-9][0-9.]*/go ${go_version}/" go.mod
   sed -i.bak "s/^toolchain go[0-9][0-9.]*/toolchain go${go_version}/" go.mod
   rm -f go.mod.bak
+  sed -i.bak "s/^GO_VERSION[[:space:]]*:=.*/GO_VERSION := ${go_version}/" config.mk
+  rm -f config.mk.bak
 fi
 
 sed -i.bak "s|^module .*|module github.com/${owner}/${repo}|" go.mod
