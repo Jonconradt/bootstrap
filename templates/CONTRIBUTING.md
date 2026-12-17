@@ -3,6 +3,12 @@
 Run `make config` once after cloning. Use `make lint test` for normal local
 feedback and `make verify` before release.
 
+The pre-commit hook injects EIDs and runs gofmt on staged non-vendor Go files,
+then stages those updates. It rejects the commit if any of those files has
+unstaged changes; stage or temporarily remove those changes before retrying.
+Other unstaged files are left alone. Lint runs in the pre-push checks, not
+pre-commit.
+
 If `make govulncheck` reports vulnerabilities, update Go using your package
 manager, then run `bash scripts/dev/update-go-dependencies.sh`. The script uses
 the installed Go release, raises the module's minimum Go version, updates
