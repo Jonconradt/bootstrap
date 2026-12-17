@@ -43,10 +43,13 @@ cd ~/code
 
 The installer reuses an existing `~/.bootstrap` checkout if its origin is the
 canonical GitHub HTTPS or SSH URL for this repository and its templates and
-executable script are present. It does not update the checkout. A correct
-existing link is reused; conflicting files, links, or target directories cause
-an error rather than being overwritten. If an older checkout does not support
-running through the link, update it manually before using the installer.
+executable script are present. It checks `origin/main` and warns if the
+checkout differs or the check fails; it does not update the checkout. To update
+a clean checkout on main, run `git -C ~/.bootstrap pull --ff-only origin main`.
+Resolve local changes or divergence manually first. A correct existing link is
+reused; conflicting files, links, or target directories cause an error rather
+than being overwritten. If an older checkout does not support running through
+the link, update it manually before using the installer.
 
 ## Direct use
 
@@ -67,6 +70,13 @@ The generated repository is initialized locally under the selected target.
 The script does not reuse or modify the bootstrap repository's Git state,
 working tree, branches, commits, or remotes. GitHub creation and push operations
 apply only to the generated repository.
+
+Each generated repository commits a `.bootstrap-version` file containing the
+source checkout's full `commit` and its `state` (`clean` or `dirty`, including
+untracked files but not ignored files). A dirty checkout may include changes
+not represented by the commit. If the source is not a Git checkout, the
+values are `unknown`. The stamp records the initial generation; updating the
+bootstrap checkout does not reapply templates to existing repositories.
 
 ## Generated interface
 

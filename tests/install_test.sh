@@ -24,12 +24,17 @@ EOF
 chmod +x "$FIXTURE/bootstrap.sh"
 "$REAL_GIT" -C "$FIXTURE" init -q
 "$REAL_GIT" -C "$FIXTURE" remote add origin https://github.com/Jonconradt/bootstrap.git
+"$REAL_GIT" -C "$FIXTURE" add bootstrap.sh
+"$REAL_GIT" -C "$FIXTURE" -c user.name=Test -c user.email=test@example.invalid commit -qm fixture
 
 cat > "$TEST_ROOT/bin/git" <<'EOF'
 #!/usr/bin/env bash
 set -Eeuo pipefail
 if [[ "$1" == clone ]]; then
   cp -R "$FIXTURE" "$5"
+elif [[ "$*" == *"ls-remote --exit-code origin refs/heads/main" ]]; then
+  [[ "${TEST_FETCH_FAIL:-0}" != 1 ]] || exit 1
+  printf '%s\trefs/heads/main\n' "${TEST_REMOTE_HEAD:-$("$REAL_GIT" -C "$FIXTURE" rev-parse HEAD)}"
 else
   exec "$REAL_GIT" "$@"
 fi
@@ -65,8 +70,20 @@ test -d "$TEST_ROOT/projects/reverseproxy"
 test "$(sed -n '1p' "$CAPTURE")" = firehook/reverseproxy
 test "$(sed -n '2p' "$CAPTURE")" = "$TEST_ROOT/projects/reverseproxy"
 
-run_installer "$TEST_ROOT/projects" firehook/another-project
+output="$(run_installer "$TEST_ROOT/projects" firehook/another-project)"
 test -d "$TEST_ROOT/projects/another-project"
+if grep -F 'Warning:' <<<"$output"; then
+  printf 'Current checkout unexpectedly warned\n' >&2
+  exit 1
+fi
+original_head="$("$REAL_GIT" -C "$HOME/.bootstrap" rev-parse HEAD)"
+output="$(TEST_REMOTE_HEAD=0123456789012345678901234567890123456789 run_installer "$TEST_ROOT/projects" firehook/stale-project)"
+grep -F 'bootstrap checkout differs from origin/main' <<<"$output" >/dev/null
+test "$("$REAL_GIT" -C "$HOME/.bootstrap" rev-parse HEAD)" = "$original_head"
+test -d "$TEST_ROOT/projects/stale-project"
+output="$(TEST_FETCH_FAIL=1 run_installer "$TEST_ROOT/projects" firehook/offline-project)"
+grep -F 'could not check bootstrap checkout against origin/main' <<<"$output" >/dev/null
+test -d "$TEST_ROOT/projects/offline-project"
 export TEST_GH_OWNER=firehook
 run_installer "$TEST_ROOT/projects" project-with-default-owner
 test "$(sed -n '1p' "$CAPTURE")" = firehook/project-with-default-owner

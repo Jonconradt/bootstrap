@@ -96,6 +96,15 @@ if [[ -e "$bootstrap_directory" || -L "$bootstrap_directory" ]]; then
     exit 1
   fi
   printf '==> Reusing bootstrap repository: %s\n' "$bootstrap_directory"
+  if remote_head="$(git -C "$bootstrap_directory" ls-remote --exit-code origin refs/heads/main 2>/dev/null)" &&
+    local_head="$(git -C "$bootstrap_directory" rev-parse --verify HEAD 2>/dev/null)"; then
+    remote_head="${remote_head%%[[:space:]]*}"
+    if [[ "$local_head" != "$remote_head" ]]; then
+      printf 'Warning: bootstrap checkout differs from origin/main; update it manually before generating repositories if desired.\n' >&2
+    fi
+  else
+    printf 'Warning: could not check bootstrap checkout against origin/main; it may be stale.\n' >&2
+  fi
 else
   git clone --depth 1 https://github.com/Jonconradt/bootstrap.git "$bootstrap_directory"
   printf '==> Installed bootstrap repository: %s\n' "$bootstrap_directory"
