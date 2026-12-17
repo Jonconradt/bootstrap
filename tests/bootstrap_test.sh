@@ -62,10 +62,14 @@ if grep -E 'make config|make verify$|npx' .github/workflows/ci.yml >/dev/null; t
 fi
 grep -F 'make verify' .github/workflows/verify.yml >/dev/null
 grep -F 'schedule:' .github/workflows/verify.yml >/dev/null
-for workflow in .github/workflows/ci.yml .github/workflows/verify.yml; do
+for workflow in .github/workflows/ci.yml .github/workflows/verify.yml .github/workflows/release.yml; do
   grep -F 'cache-dependency-path:' "$workflow" >/dev/null
   grep -F 'go.mod' "$workflow" >/dev/null
   grep -F 'config.mk' "$workflow" >/dev/null
+  grep -F "$workflow" "$workflow" >/dev/null
+done
+for workflow in .github/workflows/verify.yml .github/workflows/release.yml; do
+  grep -F 'path: ~/.cache/uv' "$workflow" >/dev/null
 done
 fast_gate="$(make -n --no-print-directory verify-ci)"
 for target in lint-go-format lint-shell lint-docs lint-json vet test; do

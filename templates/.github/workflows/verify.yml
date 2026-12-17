@@ -18,4 +18,9 @@ jobs:
             go.mod
             go.sum
             config.mk
+            .github/workflows/verify.yml
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ~/.cache/uv
+          key: uv-${{ runner.os }}-${{ hashFiles('config.mk') }}
       - run: make verify

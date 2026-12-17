@@ -21,5 +21,6 @@ jobs:
             go.mod
             go.sum
             config.mk
+            .github/workflows/ci.yml
       - run: command -v shellcheck
       - run: make verify-ci
