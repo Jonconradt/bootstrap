@@ -58,6 +58,7 @@ grep -F 'module github.com/example/generated' go.mod >/dev/null
 grep -F '# generated' README.md >/dev/null
 grep -F 'example/generated' README.md >/dev/null
 grep -F "$(date +%Y)" README.md >/dev/null
+grep -F '## Post-bootstrap checklist' README.md >/dev/null
 grep -F 'cmd/generated/main.go' FEATURES.md >/dev/null
 grep -F 'example/generated' FEATURES.md >/dev/null
 grep -F "Copyright (c) $(date +%Y) example" LICENSE >/dev/null
