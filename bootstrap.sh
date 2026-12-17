@@ -115,6 +115,7 @@ else
   repo="$repository_arg"
 fi
 target="${target_arg:-${PWD}/${repo}}"
+[[ "$target" = /* ]] || target="${PWD}/${target}"
 target="$(cd "$(dirname "$target")" 2>/dev/null && printf '%s/%s' "$(pwd)" "$(basename "$target")" || printf '%s' "$target")"
 
 case "$repo" in

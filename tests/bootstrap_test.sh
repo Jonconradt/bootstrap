@@ -14,6 +14,106 @@ bash -n "$ROOT/bootstrap.sh"
 find "$ROOT/templates" -type f -name '*.sh' -print0 |
   while IFS= read -r -d '' script; do bash -n "$script"; done
 
+for owner in '-invalid' 'invalid-' 'bad--owner' 'bad&owner' 'bad|owner' \
+  'abcdefghijklmnopqrstuvwxyzabcdefghijklmn'; do
+  if "$ROOT/bootstrap.sh" --no-github "$owner/repo" "$TEST_ROOT/missing/target" >"$TEST_ROOT/output" 2>&1; then
+    printf 'invalid owner was accepted: %s\n' "$owner" >&2
+    exit 1
+  fi
+  grep -F 'invalid GitHub owner' "$TEST_ROOT/output" >/dev/null
+  test ! -e "$TEST_ROOT/missing"
+done
+for branch in 'bad..branch' '-invalid' 'feature/' 'HEAD'; do
+  if "$ROOT/bootstrap.sh" --no-github --branch "$branch" example/repo "$TEST_ROOT/missing/target" >"$TEST_ROOT/output" 2>&1; then
+    printf 'invalid branch was accepted: %s\n' "$branch" >&2
+    exit 1
+  fi
+  grep -F 'invalid branch name' "$TEST_ROOT/output" >/dev/null
+  test ! -e "$TEST_ROOT/missing"
+done
+
+if "$ROOT/bootstrap.sh" --no-github --go-version '1.24&bad' example/repo \
+  "$TEST_ROOT/missing/target" >"$TEST_ROOT/output" 2>&1; then
+  printf 'invalid Go version was accepted\n' >&2
+  exit 1
+fi
+test ! -e "$TEST_ROOT/missing"
+
+mkdir "$TEST_ROOT/failure-bin"
+REAL_GIT="$(command -v git)"
+export REAL_GIT
+cat > "$TEST_ROOT/failure-bin/git" <<'EOF'
+#!/usr/bin/env bash
+if [[ "${FAIL_GIT:-}" == "${1:-}" ]]; then exit 1; fi
+exec "$REAL_GIT" "$@"
+EOF
+cat > "$TEST_ROOT/failure-bin/gh" <<'EOF'
+#!/usr/bin/env bash
+printf 'gh %s\n' "$*" >> "$CALLS"
+if [[ "$1 $2" == "auth status" ]]; then exit 0; fi
+if [[ "$1 $2" == "repo create" ]]; then exit "${FAIL_CREATE:-0}"; fi
+exit 1
+EOF
+cat > "$TEST_ROOT/failure-bin/go" <<'EOF'
+#!/usr/bin/env bash
+printf 'go %s\n' "$*" >> "$CALLS"
+exit 1
+EOF
+chmod +x "$TEST_ROOT/failure-bin/"*
+export CALLS="$TEST_ROOT/calls"
+: > "$CALLS"
+output="$(PATH="$TEST_ROOT/failure-bin:$PATH" "$ROOT/bootstrap.sh" --dry-run --branch feature/test \
+  example/my.repo "$TEST_ROOT/dry/target")"
+test ! -e "$TEST_ROOT/dry"
+test ! -s "$CALLS"
+for action in 'cp -R' 'init --initial-branch=feature/test' 'commit -m' \
+  'gh repo create example/my.repo --private' 'push -u origin feature/test'; do
+  grep -F -- "$action" <<<"$output" >/dev/null
+done
+output="$(PATH="$TEST_ROOT/failure-bin:$PATH" "$ROOT/bootstrap.sh" --dry-run --no-push \
+  example/repo "$TEST_ROOT/dry/target")"
+grep -F 'gh repo create example/repo --private' <<<"$output" >/dev/null
+if grep -F 'push -u' <<<"$output" >/dev/null; then
+  printf 'no-push dry-run included a push\n' >&2
+  exit 1
+fi
+output="$(PATH="$TEST_ROOT/failure-bin:$PATH" "$ROOT/bootstrap.sh" --dry-run --no-github \
+  example/repo "$TEST_ROOT/dry/target")"
+if grep -E 'gh repo create|push -u' <<<"$output" >/dev/null; then
+  printf 'local dry-run included GitHub operations\n' >&2
+  exit 1
+fi
+if PATH="$TEST_ROOT/failure-bin:$PATH" "$ROOT/bootstrap.sh" --dry-run repo "$TEST_ROOT/dry/target" >"$TEST_ROOT/output" 2>&1; then
+  printf 'ownerless dry-run unexpectedly succeeded\n' >&2
+  exit 1
+fi
+test ! -s "$CALLS"
+
+rm "$TEST_ROOT/failure-bin/go"
+for failure in init create push; do
+  target="$TEST_ROOT/failure-$failure"
+  if PATH="$TEST_ROOT/failure-bin:$PATH" FAIL_GIT="$failure" \
+    FAIL_CREATE="$([[ "$failure" == create ]] && echo 1 || echo 0)" \
+    "$ROOT/bootstrap.sh" example/repo "$target" >"$TEST_ROOT/output" 2>&1; then
+    printf '%s failure was not propagated\n' "$failure" >&2
+    exit 1
+  fi
+  test ! -e "$target"
+  if [[ "$failure" != init ]]; then
+    grep -F 'check GitHub for a repository that may have been created' "$TEST_ROOT/output" >/dev/null
+  fi
+done
+
+(
+  cd "$TEST_ROOT"
+  if PATH="$TEST_ROOT/failure-bin:$PATH" FAIL_GIT=init \
+    "$ROOT/bootstrap.sh" --no-github example/repo nested/target >"$TEST_ROOT/output" 2>&1; then
+    printf 'relative target failure was not propagated\n' >&2
+    exit 1
+  fi
+  test ! -e nested/target
+)
+
 "$ROOT/bootstrap.sh" --dry-run example/generated "$TARGET" >/dev/null
 ln -s "$ROOT" "$TEST_ROOT/bootstrap"
 ln -s bootstrap/bootstrap.sh "$TEST_ROOT/bootstrap.sh"
