@@ -24,11 +24,10 @@ jobs:
           cache: true
       - run: make verify
       - run: bash scripts/release/package.sh "$GITHUB_REF_NAME"
-      - run: sha256sum "$(make --no-print-directory release-binary)" > SHA256SUMS
-      - run: sha256sum --check SHA256SUMS
+      - run: bash scripts/release/checksum.sh
       - name: Create draft release
         id: create_draft
-        run: gh release create "${GITHUB_REF_NAME}" "$(make --no-print-directory release-binary)" SHA256SUMS --draft --verify-tag --title "Release ${GITHUB_REF_NAME}"
+        run: gh release create "${GITHUB_REF_NAME}" "$(make --no-print-directory release-binary)" dist/SHA256SUMS --draft --verify-tag --title "Release ${GITHUB_REF_NAME}"
         env:
           GH_TOKEN: ${{ github.token }}
       - name: Publish release

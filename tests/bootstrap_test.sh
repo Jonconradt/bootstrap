@@ -183,4 +183,6 @@ make build >/dev/null
 test -x dist/generated
 go test ./...
 
+"$ROOT/tests/release_test.sh"
+
 printf 'bootstrap test passed\n'

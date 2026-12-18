@@ -70,6 +70,21 @@ expect_failure 'clean worktree' bash scripts/release/package.sh v1.0.0
 rm dirty-file
 GITHUB_SHA="$(git rev-parse HEAD)" bash scripts/release/package.sh v1.0.0
 test "$(dist/release-test -version)" = v1.0.0
+bash scripts/release/checksum.sh
+mkdir "$TEST_ROOT/download"
+cp dist/release-test dist/SHA256SUMS "$TEST_ROOT/download/"
+(
+  cd "$TEST_ROOT/download"
+  if command -v sha256sum >/dev/null 2>&1; then
+    checksum=(sha256sum)
+  else
+    checksum=(shasum -a 256)
+  fi
+  test "$(awk '{print $2}' SHA256SUMS)" = release-test
+  "${checksum[@]}" --check SHA256SUMS
+  printf 'tampered\n' >> release-test
+  expect_failure 'FAILED' "${checksum[@]}" --check SHA256SUMS
+)
 
 cat > "$TEST_ROOT/bin/make" <<'EOF'
 #!/usr/bin/env bash

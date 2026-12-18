@@ -52,6 +52,12 @@ git push origin v1.2.3
 
 The workflow requires an annotated tag at the checked-out commit and verifies
 the binary's embedded version, source revision and checksum before publishing.
+The generated command must support `-version`, print only the version followed
+by a newline, and exit successfully. Release builds set `main.version` to the
+exact tag via `make build VERSION=v1.2.3`; ordinary builds default to `dev`.
+If replacing the sample command or build, preserve this contract or packaging
+will fail. The checksum manifest is relative to the downloaded binary; verify
+both files in the same directory with `sha256sum --check SHA256SUMS`.
 It currently publishes a Linux runner binary only. Provenance attestations are
 not generated; OIDC permissions are deliberately omitted until attestation is
 implemented. Checksums provide integrity, not build provenance.
