@@ -158,6 +158,18 @@ test -f .github/pull_request_template.md
 test -f scripts/eid-injector/main.go
 test -f scripts/eid-injector/main_test.go
 grep -F 'module github.com/example/generated' go.mod >/dev/null
+grep -F '# generated' README.md >/dev/null
+grep -F 'example/generated' README.md >/dev/null
+grep -F "$(date +%Y)" README.md >/dev/null
+grep -F '## Post-bootstrap checklist' README.md >/dev/null
+grep -F 'cmd/generated/main.go' FEATURES.md >/dev/null
+grep -F 'example/generated' FEATURES.md >/dev/null
+grep -F "Copyright (c) $(date +%Y) example" LICENSE >/dev/null
+grep -F 'https://github.com/example/generated/security/advisories/new' SECURITY.md >/dev/null
+if grep -R -F '<repository>' --exclude-dir=.git .; then
+  printf 'Generated repository contains an unresolved <repository> placeholder\n' >&2
+  exit 1
+fi
 grep -F 'make verify' .github/workflows/ci.yml >/dev/null
 grep -F 'lint-changed' Makefile >/dev/null
 test -z "$(git remote)"
