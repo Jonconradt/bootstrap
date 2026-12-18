@@ -139,7 +139,7 @@
   tmp="$(mktemp -d)" || exit 1
   trap 'rm -rf "$tmp"' EXIT
   curl -fsSL https://b00tstr4p.com/install.sh -o "$tmp/install.sh" &amp;&amp;
-    printf '%s  %s\n' 'f2b5799dea3eb96172a6723e304b2e06427c96ab3468e07de4f1097b82274d86' "$tmp/install.sh" | shasum -a 256 -c &amp;&amp;
+    printf '%s  %s\n' 'f66ff648cf9470c6b4d61565d2d8adde78a9b2c7c8008ffa7bd89d2bf079a85d' "$tmp/install.sh" | shasum -a 256 -c &amp;&amp;
     bash "$tmp/install.sh"
 )</code></pre>
           </div>

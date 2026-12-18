@@ -19,7 +19,7 @@ repository whose remotes and commits cannot affect this bootstrap repository.
   tmp="$(mktemp -d)" || exit 1
   trap 'rm -rf "$tmp"' EXIT
   curl -fsSL https://b00tstr4p.com/install.sh -o "$tmp/install.sh" &&
-    printf '%s  %s\n' 'f2b5799dea3eb96172a6723e304b2e06427c96ab3468e07de4f1097b82274d86' "$tmp/install.sh" | shasum -a 256 -c &&
+    printf '%s  %s\n' 'f66ff648cf9470c6b4d61565d2d8adde78a9b2c7c8008ffa7bd89d2bf079a85d' "$tmp/install.sh" | shasum -a 256 -c &&
     bash "$tmp/install.sh"
 )
 ```
@@ -51,16 +51,33 @@ cd ~/code
 The installer reuses an existing `~/.bootstrap` checkout only if its origin is
 the canonical GitHub HTTPS or SSH URL, its HEAD matches the pinned commit, and
 its working tree has no tracked changes or untracked or ignored files. It does
-not update the checkout. A correct existing link is reused; conflicting paths
-cause an error rather than being overwritten. Move or remove an incompatible
-checkout before reinstalling, after preserving any changes you need.
+reuse an exact match; a clean, valid older checkout is advanced to the pinned
+commit with a fast-forward only. A correct existing link is reused; conflicting
+paths cause an error rather than being overwritten. To recover from a rejected
+checkout, inspect and back up any work in `~/.bootstrap`, move that directory
+aside, remove any `bootstrap.sh` symlinks pointing to it, and rerun the latest
+verified installer. Do not delete the old checkout until you have preserved
+any changes you need.
+
+To update the installed checkout, use the latest checksum-verified installer.
+For a clean, valid older checkout, it fetches the new pinned commit and advances
+with `git merge --ff-only`; unrelated history is never reset or overwritten.
+This is the same fast-forward-only update policy as `git pull --ff-only`. If
+the checkout has local changes or cannot be fast-forwarded, preserve your work
+and use the recovery steps above.
+
+When preparing a new installer release, first wait for the other planned
+changes to merge, then set `bootstrap_revision` in `docs/install.sh` to the
+resulting `main` commit SHA. Recompute `docs/install.sh.sha256`, update the
+embedded SHA-256 in this README and `docs/index.html`, and run
+`tests/install_test.sh`. Merge the installer change last so its pin targets
+the final `main` containing the preceding changes.
 
 The SHA-256 is also published at
 [`install.sh.sha256`](https://b00tstr4p.com/install.sh.sha256). Compare the
 expected digest with a trusted copy of this README before downloading: a
 checksum obtained only from the same compromised site cannot authenticate the
-script. When changing `docs/install.sh`, update the checksum file and both
-quick-start commands (`shasum -a 256 docs/install.sh`).
+script.
 
 ## Direct use
 

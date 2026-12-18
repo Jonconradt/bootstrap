@@ -9,6 +9,7 @@ export REAL_GIT
 REAL_GIT="$(command -v git)"
 export FIXTURE="$TEST_ROOT/fixture"
 export CAPTURE="$TEST_ROOT/capture"
+export TEST_INSTALLER="$TEST_ROOT/install.sh"
 export HOME="$TEST_ROOT/home"
 mkdir -p "$HOME"
 export GIT_CONFIG_GLOBAL="$TEST_ROOT/gitconfig"
@@ -27,8 +28,13 @@ printf 'template\n' > "$FIXTURE/templates/example"
 "$REAL_GIT" -C "$FIXTURE" remote add origin https://github.com/Jonconradt/bootstrap.git
 "$REAL_GIT" -C "$FIXTURE" -c user.name=Test -c user.email=test@example.com add .
 "$REAL_GIT" -C "$FIXTURE" -c user.name=Test -c user.email=test@example.com commit -qm fixture
+fixture_old_revision="$("$REAL_GIT" -C "$FIXTURE" rev-parse HEAD)"
+printf 'updated template\n' >> "$FIXTURE/templates/example"
+"$REAL_GIT" -C "$FIXTURE" -c user.name=Test -c user.email=test@example.com add .
+"$REAL_GIT" -C "$FIXTURE" -c user.name=Test -c user.email=test@example.com commit -qm updated-fixture
 fixture_revision="$("$REAL_GIT" -C "$FIXTURE" rev-parse HEAD)"
-sed "s/29f76fa69787ec9f6387a955105faefac05fae39/$fixture_revision/" "$ROOT/docs/install.sh" > "$TEST_ROOT/install.sh"
+sed "s/^bootstrap_revision=\".*\"$/bootstrap_revision=\"$fixture_revision\"/" "$ROOT/docs/install.sh" > "$TEST_INSTALLER"
+grep -F "bootstrap_revision=\"$fixture_revision\"" "$TEST_INSTALLER" >/dev/null
 "$REAL_GIT" config --global "url.file://$FIXTURE.insteadOf" https://github.com/Jonconradt/bootstrap.git
 
 cat > "$TEST_ROOT/bin/git" <<'EOF'
@@ -54,7 +60,7 @@ chmod +x "$TEST_ROOT/bin/git" "$TEST_ROOT/bin/gh"
 
 run_installer() {
   local directory="$1" input="$2" command
-  printf -v command 'cd %q && cat %q | bash' "$directory" "$TEST_ROOT/install.sh"
+  printf -v command 'cd %q && cat %q | bash' "$directory" "$TEST_INSTALLER"
   case "$(uname -s)" in
     Linux) printf '%s\n' "$input" | script -q -e -c "$command" /dev/null ;;
     Darwin) printf '%s\n' "$input" | script -q /dev/null bash -c "$command" ;;
@@ -81,10 +87,11 @@ run_installer "$TEST_ROOT/projects" firehook/another-project
 test -d "$TEST_ROOT/projects/another-project"
 
 printf 'modified\n' >> "$HOME/.bootstrap/bootstrap.sh"
-if run_installer "$TEST_ROOT/projects" firehook/dirty; then
+if output="$(run_installer "$TEST_ROOT/projects" firehook/dirty 2>&1)"; then
   printf 'Modified bootstrap checkout was accepted\n' >&2
   exit 1
 fi
+grep -F 'To recover safely' <<<"$output" >/dev/null
 "$REAL_GIT" -C "$HOME/.bootstrap" add bootstrap.sh
 if run_installer "$TEST_ROOT/projects" firehook/staged; then
   printf 'Staged bootstrap changes were accepted\n' >&2
@@ -110,6 +117,22 @@ if run_installer "$TEST_ROOT/projects" firehook/wrong-revision; then
   exit 1
 fi
 "$REAL_GIT" -C "$HOME/.bootstrap" reset -q --hard "$fixture_revision"
+
+rm -rf "$HOME/.bootstrap"
+mkdir "$TEST_ROOT/old-projects"
+sed "s/^bootstrap_revision=\".*\"$/bootstrap_revision=\"$fixture_old_revision\"/" "$ROOT/docs/install.sh" > "$TEST_ROOT/old-install.sh"
+TEST_INSTALLER="$TEST_ROOT/old-install.sh"
+run_installer "$TEST_ROOT/old-projects" firehook/old-install
+test "$("$REAL_GIT" -C "$HOME/.bootstrap" rev-parse HEAD)" = "$fixture_old_revision"
+TEST_INSTALLER="$TEST_ROOT/install.sh"
+if output="$(run_installer "$TEST_ROOT/old-projects" firehook/updated-install 2>&1)"; then
+  :
+else
+  printf '%s\n' "$output" >&2
+  exit 1
+fi
+grep -F '==> Updated bootstrap repository' <<<"$output" >/dev/null
+test "$("$REAL_GIT" -C "$HOME/.bootstrap" rev-parse HEAD)" = "$fixture_revision"
 
 export TEST_GH_OWNER=firehook
 run_installer "$TEST_ROOT/projects" project-with-default-owner
