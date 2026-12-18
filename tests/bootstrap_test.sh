@@ -16,6 +16,15 @@ find "$ROOT/templates" -type f -name '*.sh' -print0 |
 
 "$ROOT/bootstrap.sh" --dry-run example/generated "$TARGET" >/dev/null
 test ! -e "$TARGET"
+mkdir "$TEST_ROOT/no-script-templates"
+cp "$ROOT/bootstrap.sh" "$TEST_ROOT/no-script-templates/"
+cp -R "$ROOT/templates" "$TEST_ROOT/no-script-templates/"
+rm -rf "$TEST_ROOT/no-script-templates/templates/scripts/dev" \
+  "$TEST_ROOT/no-script-templates/templates/scripts/release" \
+  "$TEST_ROOT/no-script-templates/templates/githooks"
+"$TEST_ROOT/no-script-templates/bootstrap.sh" --no-github --no-push \
+  example/no-scripts "$TEST_ROOT/no-scripts"
+test -d "$TEST_ROOT/no-scripts/.git"
 ln -s "$ROOT" "$TEST_ROOT/bootstrap"
 ln -s bootstrap/bootstrap.sh "$TEST_ROOT/bootstrap.sh"
 "$TEST_ROOT/bootstrap.sh" --dry-run example/generated "$TARGET" >/dev/null
@@ -101,7 +110,9 @@ func testTiming() {
 	time.AfterFunc(time.Second, func() {})
 }
 EOF
-golangci=(go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run --allow-serial-runners --enable-only=forbidigo ./timingfixture/...)
+golangci_version="$(sed -n 's/^GOLANGCI_LINT_VERSION ?= //p' config.mk)"
+test -n "$golangci_version"
+golangci=(go run "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@${golangci_version}" run --allow-serial-runners --enable-only=forbidigo ./timingfixture/...)
 "${golangci[@]}"
 mv timingfixture/timing_test.go timingfixture/timing.go
 if output="$("${golangci[@]}" 2>&1)"; then

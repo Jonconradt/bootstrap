@@ -195,7 +195,12 @@ cat > internal/doc.go <<'EOF'
 package internal
 EOF
 
-run chmod +x scripts/dev/*.sh scripts/release/*.sh githooks/*
+(shopt -s nullglob
+  executable_files=(scripts/dev/*.sh scripts/release/*.sh githooks/*)
+  if ((${#executable_files[@]})); then
+    run chmod +x "${executable_files[@]}"
+  fi
+)
 run git add --all
 
 if ! git diff --cached --quiet; then

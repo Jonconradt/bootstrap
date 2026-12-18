@@ -50,17 +50,21 @@ cd ~/code
 ./bootstrap.sh <owner>/<repository2>
 ```
 
-The installer reuses an existing `~/.bootstrap` checkout if its origin is the
-canonical GitHub HTTPS or SSH URL for this repository and its templates and
-executable script are present. It does not update the checkout. A correct
-existing link is reused; conflicting files, links, or target directories cause
-an error rather than being overwritten. If an older checkout does not support
-running through the link, update it manually before using the installer.
+The installer reuses an existing `~/.bootstrap` checkout only if its origin is
+the canonical GitHub HTTPS or SSH URL, its HEAD matches the pinned commit, and
+its working tree has no tracked changes or untracked or ignored files. It does
+not update the checkout. A correct existing link is reused; conflicting paths
+cause an error rather than being overwritten. If the checkout is incompatible
+with the installer, preserve any needed changes, remove or move
+`~/.bootstrap`, and rerun the verified Quick start command to install the
+pinned checkout.
 
 ## Update, uninstall, and troubleshooting
 
-- Update the checkout with `git -C ~/.bootstrap pull --ff-only` after reviewing
-  any local changes. Existing generated repositories are not updated.
+- To refresh the installer checkout, preserve any needed changes, remove or
+  move `~/.bootstrap`, and rerun the verified Quick start command. The
+  installer installs a pinned revision and does not update existing checkouts.
+  Existing generated repositories are not updated.
 - To uninstall, remove the `bootstrap.sh` links you created and then remove
   `~/.bootstrap`. Generated repositories and GitHub repositories are separate
   and are not removed.
