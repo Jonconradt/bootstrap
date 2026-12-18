@@ -44,8 +44,10 @@ cd ~/code
 The installer reuses an existing `~/.bootstrap` checkout if its origin is the
 canonical GitHub HTTPS or SSH URL for this repository and its templates and
 executable script are present. It checks `origin/main` and warns if the
-checkout differs or the check fails; it does not update the checkout. To update
-a clean checkout on main, run `git -C ~/.bootstrap pull --ff-only origin main`.
+checkout differs or the check fails; it does not update the checkout. The check
+is non-interactive, so an SSH origin with an unknown host key also produces a
+warning. To update a clean checkout on main, run
+`git -C ~/.bootstrap pull --ff-only origin main`.
 Resolve local changes or divergence manually first. A correct existing link is
 reused; conflicting files, links, or target directories cause an error rather
 than being overwritten. If an older checkout does not support running through

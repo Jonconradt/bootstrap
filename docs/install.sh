@@ -96,7 +96,10 @@ if [[ -e "$bootstrap_directory" || -L "$bootstrap_directory" ]]; then
     exit 1
   fi
   printf '==> Reusing bootstrap repository: %s\n' "$bootstrap_directory"
-  if remote_head="$(git -C "$bootstrap_directory" ls-remote --exit-code origin refs/heads/main 2>/dev/null)" &&
+  if remote_head="$(GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=false SSH_ASKPASS=false \
+    GIT_SSH_COMMAND='ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=10 -o ServerAliveInterval=5 -o ServerAliveCountMax=2' \
+    git -C "$bootstrap_directory" -c credential.helper= -c http.lowSpeedLimit=1 -c http.lowSpeedTime=10 \
+    ls-remote --exit-code origin refs/heads/main </dev/null 2>/dev/null)" &&
     local_head="$(git -C "$bootstrap_directory" rev-parse --verify HEAD 2>/dev/null)"; then
     remote_head="${remote_head%%[[:space:]]*}"
     if [[ "$local_head" != "$remote_head" ]]; then

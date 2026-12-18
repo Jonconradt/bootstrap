@@ -14,6 +14,7 @@ mkdir -p "$HOME"
 export GIT_CONFIG_GLOBAL=/dev/null
 export PATH="$TEST_ROOT/bin:$PATH"
 mkdir -p "$FIXTURE/templates" "$TEST_ROOT/bin"
+touch "$FIXTURE/templates/.keep"
 
 cat > "$FIXTURE/bootstrap.sh" <<'EOF'
 #!/usr/bin/env bash
@@ -22,9 +23,9 @@ printf '%s\n' "$@" > "$CAPTURE"
 mkdir "$2"
 EOF
 chmod +x "$FIXTURE/bootstrap.sh"
-"$REAL_GIT" -C "$FIXTURE" init -q
+"$REAL_GIT" -C "$FIXTURE" init -q --initial-branch=main
 "$REAL_GIT" -C "$FIXTURE" remote add origin https://github.com/Jonconradt/bootstrap.git
-"$REAL_GIT" -C "$FIXTURE" add bootstrap.sh
+"$REAL_GIT" -C "$FIXTURE" add bootstrap.sh templates/.keep
 "$REAL_GIT" -C "$FIXTURE" -c user.name=Test -c user.email=test@example.invalid commit -qm fixture
 
 cat > "$TEST_ROOT/bin/git" <<'EOF'
@@ -33,6 +34,11 @@ set -Eeuo pipefail
 if [[ "$1" == clone ]]; then
   cp -R "$FIXTURE" "$5"
 elif [[ "$*" == *"ls-remote --exit-code origin refs/heads/main" ]]; then
+  [[ "${GIT_TERMINAL_PROMPT:-}" == 0 && "${GIT_ASKPASS:-}" == false && "${SSH_ASKPASS:-}" == false ]]
+  [[ "$*" == *"-c credential.helper= -c http.lowSpeedLimit=1 -c http.lowSpeedTime=10"* ]]
+  if [[ "${TEST_REAL_REMOTE:-0}" == 1 ]]; then
+    exec "$REAL_GIT" "$@"
+  fi
   [[ "${TEST_FETCH_FAIL:-0}" != 1 ]] || exit 1
   printf '%s\trefs/heads/main\n' "${TEST_REMOTE_HEAD:-$("$REAL_GIT" -C "$FIXTURE" rev-parse HEAD)}"
 else
@@ -121,6 +127,42 @@ if run_installer "$TEST_ROOT/conflict" firehook/project; then
   exit 1
 fi
 test ! -e "$TEST_ROOT/conflict/bootstrap"
+
+cat > "$TEST_ROOT/bin/ssh" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$SSH_CALLS"
+exit 1
+EOF
+chmod +x "$TEST_ROOT/bin/ssh"
+export SSH_CALLS="$TEST_ROOT/ssh-calls"
+cp -R "$FIXTURE" "$HOME/.bootstrap"
+"$REAL_GIT" -C "$HOME/.bootstrap" remote set-url origin git@github.com:Jonconradt/bootstrap.git
+output="$(TEST_REAL_REMOTE=1 run_installer "$TEST_ROOT/projects" firehook/ssh-project)"
+grep -F 'could not check bootstrap checkout against origin/main' <<<"$output" >/dev/null
+grep -F -- '-o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=10 -o ServerAliveInterval=5 -o ServerAliveCountMax=2' "$SSH_CALLS" >/dev/null
+test -d "$TEST_ROOT/projects/ssh-project"
+rm -rf "$HOME/.bootstrap"
+
+"$REAL_GIT" clone -q --bare "$FIXTURE" "$TEST_ROOT/upstream.git"
+"$REAL_GIT" clone -q --depth 1 "file://$TEST_ROOT/upstream.git" "$HOME/.bootstrap"
+test "$("$REAL_GIT" -C "$HOME/.bootstrap" rev-parse --is-shallow-repository)" = true
+"$REAL_GIT" -C "$HOME/.bootstrap" remote set-url origin https://github.com/Jonconradt/bootstrap.git
+"$REAL_GIT" -C "$HOME/.bootstrap" config "url.file://$TEST_ROOT/upstream.git.insteadOf" https://github.com/Jonconradt/bootstrap.git
+printf 'new template\n' > "$FIXTURE/templates/new-template"
+"$REAL_GIT" -C "$FIXTURE" add templates/new-template
+"$REAL_GIT" -C "$FIXTURE" -c user.name=Test -c user.email=test@example.invalid commit -qm update
+"$REAL_GIT" -C "$FIXTURE" push -q "$TEST_ROOT/upstream.git" main
+output="$(TEST_REAL_REMOTE=1 run_installer "$TEST_ROOT/projects" firehook/shallow-stale)"
+grep -F 'bootstrap checkout differs from origin/main' <<<"$output" >/dev/null
+"$REAL_GIT" -C "$HOME/.bootstrap" pull --ff-only origin main
+test -f "$HOME/.bootstrap/templates/new-template"
+test "$("$REAL_GIT" -C "$HOME/.bootstrap" rev-parse HEAD)" = "$("$REAL_GIT" -C "$FIXTURE" rev-parse HEAD)"
+output="$(TEST_REAL_REMOTE=1 run_installer "$TEST_ROOT/projects" firehook/shallow-current)"
+if grep -F 'Warning:' <<<"$output"; then
+  printf 'Updated shallow checkout unexpectedly warned\n' >&2
+  exit 1
+fi
+rm -rf "$HOME/.bootstrap"
 
 mkdir "$TEST_ROOT/reserved"
 run_installer "$TEST_ROOT/reserved" firehook/bootstrap
