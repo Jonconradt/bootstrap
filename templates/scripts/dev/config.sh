@@ -15,15 +15,17 @@ case "$(uname -s)" in
     ;;
   Linux)
     packages=()
+    gh_missing=0
     for tool in git go gh shellcheck; do
       if ! command -v "$tool" >/dev/null 2>&1; then
         case "$tool" in
           go) packages+=(golang-go) ;;
+          gh) gh_missing=1 ;;
           *) packages+=("$tool") ;;
         esac
       fi
     done
-    if ((${#packages[@]})); then
+    if ((${#packages[@]} || gh_missing)); then
       command -v apt-get >/dev/null 2>&1 || {
         printf 'Only Debian/Ubuntu Linux is supported by make config\n' >&2
         exit 1
@@ -33,7 +35,15 @@ case "$(uname -s)" in
         exit 1
       }
       sudo -A apt-get update
-      sudo -A apt-get install -y "${packages[@]}"
+      if ((gh_missing)); then
+        if ! sudo -A apt-get install -y "${packages[@]}" gh; then
+          if ((${#packages[@]})); then
+            sudo -A apt-get install -y "${packages[@]}"
+          fi
+        fi
+      else
+        sudo -A apt-get install -y "${packages[@]}"
+      fi
     fi
     ;;
   *)
@@ -52,6 +62,10 @@ printf 'Go: '
 go version
 printf 'Git: '
 git --version
-printf 'GitHub CLI: '
-gh --version | head -n 1
+if command -v gh >/dev/null 2>&1; then
+  printf 'GitHub CLI: '
+  gh --version | head -n 1
+else
+  printf 'GitHub CLI: not installed (install gh separately if needed)\n'
+fi
 printf 'Repository hooks configured at githooks/\n'

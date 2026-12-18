@@ -81,3 +81,6 @@ make build
 make install
 make release
 ```
+
+Run the bootstrap regression tests with `bash tests/bootstrap_test.sh` (which
+includes the configuration tests) and `bash tests/install_test.sh`.
