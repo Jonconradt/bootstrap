@@ -12,5 +12,6 @@ go -C tools/eid-injector run . --root ../.. -- file1.go file2.go
 
 Use `--all` to scan all Go files and apply additional repository-wide EID
 de-duplication. The tool has its own Go module, so it is not included in the
-project's `go test ./...` or other module-wide Go checks. To test the tool
-itself, run `go -C tools/eid-injector test ./...`.
+project's `go test ./...` or other module-wide Go checks. `make verify-tool`
+runs its race tests, lint, and security scans; `make verify` and `make pre-push`
+also run this gate.

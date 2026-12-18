@@ -1,6 +1,6 @@
 .PHONY: pre-push security-go gosec govulncheck pre-push-secrets
 
-pre-push: lint test pre-push-secrets gosec govulncheck
+pre-push: lint test verify-tool pre-push-secrets gosec govulncheck
 	@echo "pre-push: all checks passed"
 
 security-go:

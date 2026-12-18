@@ -14,15 +14,14 @@ bash -n "$ROOT/bootstrap.sh"
 find "$ROOT/templates" -type f -name '*.sh' -print0 |
   while IFS= read -r -d '' script; do bash -n "$script"; done
 
-"$ROOT/bootstrap.sh" --dry-run --no-github example/generated "$TARGET" >/dev/null
 ln -s "$ROOT" "$TEST_ROOT/bootstrap"
 ln -s bootstrap/bootstrap.sh "$TEST_ROOT/bootstrap.sh"
-"$TEST_ROOT/bootstrap.sh" --dry-run --no-github example/generated "$TARGET" >/dev/null
 
 mkdir "$TEST_ROOT/bin"
 cat > "$TEST_ROOT/bin/gh" <<'EOF'
 #!/usr/bin/env bash
 if [[ "$1 $2" == "auth status" ]]; then
+  printf 'auth status\n' >> "$GH_CALLS"
   exit 0
 fi
 if [[ "$1 $2" == "api user" ]]; then
@@ -32,6 +31,17 @@ fi
 exit 1
 EOF
 chmod +x "$TEST_ROOT/bin/gh"
+export GH_CALLS="$TEST_ROOT/gh-calls"
+for script in "$ROOT/bootstrap.sh" "$TEST_ROOT/bootstrap.sh"; do
+  output="$(PATH="$TEST_ROOT/bin:$PATH" "$script" --dry-run example/generated "$TARGET")"
+  grep -F 'dry-run: cp -R' <<<"$output" >/dev/null
+  grep -F 'Dry run complete' <<<"$output" >/dev/null
+  test ! -e "$TARGET"
+done
+test "$(grep -c '^auth status$' "$GH_CALLS")" -eq 2
+output="$("$ROOT/bootstrap.sh" --dry-run --no-github example/generated "$TARGET")"
+grep -F 'Dry run complete' <<<"$output" >/dev/null
+test ! -e "$TARGET"
 OWNERLESS_TARGET="${TEST_ROOT}/generated-ownerless"
 (
   cd "$TEST_ROOT"
@@ -64,7 +74,40 @@ if go list ./... | grep -F 'eid-injector' >/dev/null; then
   printf 'injector was included in the generated module\n' >&2
   exit 1
 fi
-go -C tools/eid-injector test ./...
+make -qp > "$TEST_ROOT/make-targets" || test "$?" -eq 1
+grep -E '^verify: .*verify-tool([[:space:]]|$)' "$TEST_ROOT/make-targets" >/dev/null
+grep -E '^pre-push: .*verify-tool([[:space:]]|$)' "$TEST_ROOT/make-targets" >/dev/null
+mkdir -p "$TEST_ROOT/tool-bin"
+real_go="$(command -v go)"
+cat > "$TEST_ROOT/tool-bin/go" <<'EOF'
+#!/usr/bin/env bash
+if [[ "$*" == '-C tools/eid-injector run golang.org/x/vuln/cmd/govulncheck@'* ]]; then
+  printf 'mock tool govulncheck\n'
+  exit "${MOCK_TOOL_SCAN_STATUS:-0}"
+fi
+exec "$REAL_GO" "$@"
+EOF
+chmod +x "$TEST_ROOT/tool-bin/go"
+export REAL_GO="$real_go"
+PATH="$TEST_ROOT/tool-bin:$PATH" make --no-print-directory verify-tool >"$TEST_ROOT/tool-gate.log" 2>&1
+grep -F 'mock tool govulncheck' "$TEST_ROOT/tool-gate.log" >/dev/null
+if PATH="$TEST_ROOT/tool-bin:$PATH" MOCK_TOOL_SCAN_STATUS=3 \
+  make --no-print-directory verify-tool >"$TEST_ROOT/tool-gate.log" 2>&1; then
+  printf 'tool gate accepted a failing vulnerability scan\n' >&2
+  exit 1
+fi
+grep -F 'mock tool govulncheck' "$TEST_ROOT/tool-gate.log" >/dev/null
+cat > tools/eid-injector/gate_failure_test.go <<'EOF'
+package main
+import "testing"
+func TestGateFailure(t *testing.T) { t.Fatal("gate failure") }
+EOF
+if PATH="$TEST_ROOT/tool-bin:$PATH" make --no-print-directory verify-tool >"$TEST_ROOT/tool-gate.log" 2>&1; then
+  printf 'tool gate accepted a failing test\n' >&2
+  exit 1
+fi
+grep -F 'gate failure' "$TEST_ROOT/tool-gate.log" >/dev/null
+rm tools/eid-injector/gate_failure_test.go
 
 make --no-print-directory lint
 
