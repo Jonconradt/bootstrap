@@ -13,8 +13,9 @@ trap cleanup EXIT
 bash -n "$ROOT/bootstrap.sh"
 find "$ROOT/templates" -type f -name '*.sh' -print0 |
   while IFS= read -r -d '' script; do bash -n "$script"; done
+bash "$ROOT/tests/check_go_version_test.sh"
 
-"$ROOT/bootstrap.sh" --dry-run example/generated "$TARGET" >/dev/null
+"$ROOT/bootstrap.sh" --no-github --dry-run example/generated "$TARGET" >/dev/null
 for version in '' 1.27 1.27.5.1 go1.27.5 1.027.5 1.27.05 '1.27.5/evil' '--no-github'; do
   if "$ROOT/bootstrap.sh" --go-version "$version" --dry-run example/generated "$TARGET" >"$TEST_ROOT/invalid-output" 2>&1; then
     printf 'Invalid Go version was accepted: %s\n' "$version" >&2
@@ -25,7 +26,7 @@ done
 test ! -e "$TARGET"
 ln -s "$ROOT" "$TEST_ROOT/bootstrap"
 ln -s bootstrap/bootstrap.sh "$TEST_ROOT/bootstrap.sh"
-"$TEST_ROOT/bootstrap.sh" --dry-run example/generated "$TARGET" >/dev/null
+"$TEST_ROOT/bootstrap.sh" --no-github --dry-run example/generated "$TARGET" >/dev/null
 
 mkdir "$TEST_ROOT/bin"
 cat > "$TEST_ROOT/bin/gh" <<'EOF'
