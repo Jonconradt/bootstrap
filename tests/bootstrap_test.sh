@@ -13,6 +13,7 @@ trap cleanup EXIT
 bash -n "$ROOT/bootstrap.sh"
 find "$ROOT/templates" -type f -name '*.sh' -print0 |
   while IFS= read -r -d '' script; do bash -n "$script"; done
+bash "$ROOT/tests/verify_test.sh"
 
 "$ROOT/bootstrap.sh" --no-github --dry-run example/generated "$TARGET" >/dev/null
 ln -s "$ROOT" "$TEST_ROOT/bootstrap"
