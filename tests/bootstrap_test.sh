@@ -10,6 +10,8 @@ cleanup() {
 }
 trap cleanup EXIT
 
+bash "$ROOT/tests/githooks_test.sh"
+
 bash -n "$ROOT/bootstrap.sh"
 test "$(tail -n 1 "$ROOT/bootstrap.sh")" = "# v0.0.0"
 find "$ROOT/templates" -type f -name '*.sh' -print0 |

@@ -8,12 +8,24 @@ done < <(git diff --cached --name-only -z --diff-filter=ACMR -- '*.go')
 
 (( ${#go_files[@]} > 0 )) || exit 0
 
+for file in "${go_files[@]}"; do
+  if git diff --no-ext-diff --quiet -- ":(literal)$file"; then
+    continue
+  else
+    status=$?
+    if (( status != 1 )); then
+      exit "$status"
+    fi
+    printf 'pre-commit: staged Go file has unstaged changes: %s\n' "$file" >&2
+    printf 'Stage or temporarily remove its unstaged changes before committing.\n' >&2
+    exit 1
+  fi
+done
+
 go run ./scripts/eid-injector -- "${go_files[@]}"
 
 for file in "${go_files[@]}"; do
   [[ -f "$file" ]] || continue
   gofmt -w "$file"
-  git add -- "$file"
+  git add -- ":(literal)$file"
 done
-
-make lint-changed
