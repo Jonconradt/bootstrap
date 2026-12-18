@@ -25,7 +25,7 @@ Options:
   --go-version VERSION   Go toolchain version (default: from go.mod)
   --no-github            Create only a local repository
   --no-push              Initialize and commit locally, but do not push
-  --dry-run              Print actions without changing files
+  --dry-run              Print actions without changing files (requires OWNER/REPOSITORY)
   --help                 Show this help
 
 DIRECTORY defaults to ./REPOSITORY.
@@ -101,6 +101,8 @@ if [[ "$repository_arg" == */* ]]; then
   owner="${repository_arg%%/*}"
   repo="${repository_arg#*/}"
 else
+  [[ "$dry_run" == "0" ]] ||
+    die "--dry-run requires OWNER/REPOSITORY; the owner is not looked up"
   if [[ "$repository_arg" =~ [^A-Za-z0-9._-] ]] ||
     [[ "$repository_arg" == "." || "$repository_arg" == ".." ]]; then
     die "repository name must contain only letters, numbers, dots, underscores, or hyphens"
@@ -113,13 +115,47 @@ else
   repo="$repository_arg"
 fi
 target="${target_arg:-${PWD}/${repo}}"
+[[ "$target" = /* ]] || target="${PWD}/${target}"
 target="$(cd "$(dirname "$target")" 2>/dev/null && printf '%s/%s' "$(pwd)" "$(basename "$target")" || printf '%s' "$target")"
 
 case "$repo" in
   *[!A-Za-z0-9._-]*|"."|"..") die "invalid repository name: $repo" ;;
 esac
 
+[[ ${#owner} -le 39 && "$owner" =~ ^[A-Za-z0-9](-?[A-Za-z0-9])*$ ]] ||
+  die "invalid GitHub owner: $owner"
+[[ -z "$go_version" || "$go_version" =~ ^[0-9]+(\.[0-9]+)*((rc|beta)[0-9]+)?$ ]] ||
+  die "invalid Go version: $go_version"
+
 command -v git >/dev/null 2>&1 || die "git is required"
+[[ "$branch" != -* ]] && git check-ref-format "refs/heads/$branch" >/dev/null 2>&1 &&
+  [[ "$branch" != "HEAD" ]] || die "invalid branch name: $branch"
+
+[[ -d "$TEMPLATE_DIR" ]] || die "template directory not found: $TEMPLATE_DIR"
+[[ ! -e "$target" && ! -L "$target" ]] || die "target already exists: $target"
+
+if [[ "$dry_run" == "1" ]]; then
+  log "Preparing repository $owner/$repo"
+  log "Check for Go and install it if missing; check GitHub authentication if needed"
+  run mkdir -p "$target"
+  run cp -R "${TEMPLATE_DIR}/." "$target/"
+  run git -C "$target" init --initial-branch="$branch"
+  run git -C "$target" config core.hooksPath githooks
+  log "Configure Git identity if needed"
+  [[ -z "$go_version" ]] || log "Set Go toolchain version to $go_version"
+  log "Set module to github.com/$owner/$repo and configure repository name"
+  log "Create cmd/$repo/main.go and internal/doc.go; make development scripts executable"
+  run git -C "$target" add --all
+  run git -C "$target" commit -m "chore: bootstrap repository"
+  if [[ "$github" == "1" ]]; then
+    run gh repo create "$owner/$repo" "--${visibility}" --source "$target" --remote origin
+    if [[ "$push" == "1" ]]; then
+      run git -C "$target" push -u origin "$branch"
+    fi
+  fi
+  log "Dry run complete"
+  exit 0
+fi
 
 if ! command -v go >/dev/null 2>&1; then
   case "$(uname -s)" in
@@ -147,11 +183,22 @@ if [[ "$github" == "1" ]]; then
   gh auth status >/dev/null 2>&1 || die "run 'gh auth login' before creating a GitHub repository"
 fi
 
-[[ -d "$TEMPLATE_DIR" ]] || die "template directory not found: $TEMPLATE_DIR"
-[[ ! -e "$target" ]] || die "target already exists: $target"
-
 log "Preparing repository $owner/$repo"
-run mkdir -p "$target"
+mkdir -p "$(dirname "$target")"
+mkdir "$target" || die "could not create target: $target"
+remote_attempted="0"
+cleanup() {
+  local status=$?
+  if [[ "$status" != "0" ]]; then
+    rm -rf -- "$target" || printf 'error: could not remove target: %s\n' "$target" >&2
+    if [[ "$remote_attempted" == "1" ]]; then
+      printf 'error: check GitHub for a repository that may have been created: %s/%s\n' "$owner" "$repo" >&2
+    fi
+  fi
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 copy_template() {
   local source="$1"
@@ -230,6 +277,7 @@ fi
 
 if [[ "$github" == "1" ]]; then
   log "Creating $visibility GitHub repository"
+  remote_attempted="1"
   gh repo create "$owner/$repo" "--${visibility}" --source "$target" --remote origin
   if [[ "$push" == "1" ]]; then
     run git push -u origin "$branch"

@@ -61,6 +61,21 @@ not the script's location. Common alternatives:
 ~/code/bootstrap.sh --dry-run OWNER/REPOSITORY
 ```
 
+Owners must follow GitHub's naming rules: at most 39 letters, digits, or
+single hyphens, beginning and ending with a letter or digit. Repository names
+may contain letters, digits, dots, underscores, and hyphens (except `.` and
+`..`); the name is also used for the command directory and binary. The branch
+must be a valid Git branch name.
+
+`--dry-run` requires an explicit `OWNER/REPOSITORY`, does not check GitHub
+authentication or install Go, and prints the planned operations without
+creating files. Git is still required to validate the branch.
+
+If creation fails after the target is made, the script removes the target.
+Parent directories created for the target are retained. If GitHub creation or
+push fails, check GitHub for a repository that may have been created and remove
+it manually if needed.
+
 ## Isolation
 
 The generated repository is initialized locally under the selected target.
