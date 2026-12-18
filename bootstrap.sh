@@ -240,3 +240,5 @@ fi
 
 log "Repository ready: $target"
 printf 'Next: cd %q && make config\n' "$target"
+
+# v0.0.0
